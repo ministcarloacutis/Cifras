@@ -1,0 +1,1030 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#1F3F8F">
+<meta name="description" content="Cifras do Ministério São Carlo Acutis">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>Cifras São Carlo Acutis</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=JetBrains+Mono:wght@400;600&family=Public+Sans:wght@400;500;600&display=swap">
+<style>
+/* Layout: marca no topo, faixa "Hoje" com o tempo litúrgico, filtros em fichas, lista de cantos; a cifra aparece como folha de papel com barra de tom fixa; o editor tem texto e prévia lado a lado. */
+:root{
+  --bg:#F1F3F8; --surface:#FFFFFF; --surface-2:#E7EBF4; --ink:#13203B; --muted:#56637F; --line:#D5DCE9;
+  --accent:#1F3F8F; --on-accent:#FFFFFF; --chord:#C21F3A; --danger:#B3261E;
+  --lc-roxo:#7B4FB8; --lc-branco:#D9B24A; --lc-verde:#2F8F5B; --lc-vermelho:#C8372D; --lc-azul:#3F73D8;
+  --f-display:'Bricolage Grotesque',system-ui,sans-serif;
+  --f-body:'Public Sans',system-ui,-apple-system,'Segoe UI',sans-serif;
+  --f-mono:'JetBrains Mono',ui-monospace,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0C1424; --surface:#141F36; --surface-2:#1E2B47; --ink:#E6EBF6; --muted:#9AA7C2; --line:#27365A;
+  --accent:#8FADFF; --on-accent:#0C1424; --chord:#FF7A8E; --danger:#FF8A80;
+  --lc-roxo:#A57FE0; --lc-branco:#E6C468; --lc-verde:#4DB881; --lc-vermelho:#EE6A5F; --lc-azul:#6F9AF5; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0C1424; --surface:#141F36; --surface-2:#1E2B47; --ink:#E6EBF6; --muted:#9AA7C2; --line:#27365A;
+  --accent:#8FADFF; --on-accent:#0C1424; --chord:#FF7A8E; --danger:#FF8A80;
+  --lc-roxo:#A57FE0; --lc-branco:#E6C468; --lc-verde:#4DB881; --lc-vermelho:#EE6A5F; --lc-azul:#6F9AF5; color-scheme:dark}
+
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{background:var(--bg);color:var(--ink);font:15px/1.5 var(--f-body);margin:0;
+  padding-block:0 110px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);background:var(--bg);z-index:30}
+.wrap{max-width:1040px;margin:0 auto}
+h1,h2,h3{font-family:var(--f-display);margin:0;text-wrap:balance;letter-spacing:-.01em}
+button,input,select,textarea{font:inherit;color:inherit}
+a{color:var(--accent)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.muted{color:var(--muted)}
+.small{font-size:13px}
+
+.topbar{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-block:16px;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:10px;text-decoration:none;color:inherit;min-width:0}
+.brand svg{flex:none}
+.brand b{display:block;font:700 21px/1.1 var(--f-display)}
+.brand span{display:block;font-size:12px;color:var(--muted)}
+
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:40px;padding:8px 14px;border-radius:10px;
+  border:1px solid var(--line);background:var(--surface);cursor:pointer;font-weight:500;text-decoration:none;color:var(--ink)}
+.btn:hover{border-color:var(--accent)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.btn.danger{color:var(--danger);border-color:var(--danger)}
+.btn.sm{min-height:34px;padding:5px 10px;font-size:14px}
+.btn[disabled]{opacity:.5;cursor:default}
+.ico{display:inline-flex;width:18px;height:18px}
+.ico svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+
+.today{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;background:var(--surface);
+  border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin-bottom:18px}
+.today small{display:block;color:var(--muted);font-size:12px;letter-spacing:.06em;text-transform:uppercase}
+.today strong{display:flex;align-items:center;gap:9px;font:700 22px/1.2 var(--f-display)}
+.today p{margin:2px 0 0;color:var(--muted);font-size:13px}
+.dot{display:inline-block;width:12px;height:12px;border-radius:50%;background:var(--dot,var(--muted));box-shadow:0 0 0 1px var(--line);flex:none}
+
+.search{position:relative;margin-bottom:14px}
+.search .ico{position:absolute;left:12px;top:11px;color:var(--muted)}
+.search input{width:100%;min-height:42px;padding:8px 12px 8px 38px;border-radius:10px;border:1px solid var(--line);background:var(--surface)}
+.fgroup{margin-bottom:12px}
+.fgroup>.lbl{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-bottom:6px}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+@media (max-width:720px){.chips{flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px}}
+.chip{flex:none;display:inline-flex;align-items:center;gap:7px;min-height:32px;padding:3px 12px;border-radius:999px;border:1px solid var(--line);
+  background:var(--surface);cursor:pointer;font-size:14px;white-space:nowrap}
+.chip[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.chip[aria-pressed="true"] .dot{box-shadow:0 0 0 1.5px var(--on-accent)}
+
+.count{margin:18px 0 8px;font-size:13px;color:var(--muted)}
+.list{display:flex;flex-direction:column;gap:8px}
+.row{display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:12px;align-items:center;background:var(--surface);
+  border:1px solid var(--line);border-radius:12px;padding:10px 14px 10px 10px}
+.row:hover{border-color:var(--accent)}
+.pick{width:30px;height:30px;border-radius:50%;border:1.5px solid var(--line);background:var(--bg);cursor:pointer;font:600 13px var(--f-mono);
+  display:inline-flex;align-items:center;justify-content:center;color:var(--on-accent)}
+.pick[aria-pressed="true"]{background:var(--accent);border-color:var(--accent)}
+.main{text-decoration:none;color:inherit;min-width:0;display:block}
+.main h3{font-size:17px;font-weight:600;overflow-wrap:anywhere}
+.main .sub{margin:0;font-size:13px;color:var(--muted);overflow-wrap:anywhere}
+.tags{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.tag{display:inline-flex;align-items:center;gap:6px;font-size:12px;padding:2px 8px;border-radius:6px;background:var(--surface-2);color:var(--muted)}
+.keybox{text-align:right;font-size:12px;color:var(--muted)}
+.keybox b{display:block;font:600 18px var(--f-mono);color:var(--accent)}
+.group-title{margin:22px 0 8px;font:600 15px var(--f-display);color:var(--muted)}
+
+.empty{background:var(--surface);border:1px dashed var(--line);border-radius:14px;padding:28px 20px;text-align:center}
+.empty h2{font-size:20px;margin-bottom:6px}
+.empty p{margin:0 auto 14px;max-width:46ch;color:var(--muted)}
+
+.bar{position:fixed;left:0;right:0;bottom:0;z-index:20;background:var(--surface);border-top:1px solid var(--line);
+  padding:10px max(16px,env(safe-area-inset-right,0px)) calc(10px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
+.bar .in{max-width:1040px;margin:0 auto;display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.bar .acts{display:flex;gap:8px;flex-wrap:wrap}
+
+.back{display:inline-flex;align-items:center;gap:4px;text-decoration:none;color:var(--muted);margin-bottom:8px;font-size:14px}
+.songhead h1{font-size:clamp(26px,5vw,38px);line-height:1.1;overflow-wrap:anywhere}
+.songhead .artist{margin:4px 0 0;color:var(--muted);font-size:16px}
+.sticky{position:sticky;top:env(safe-area-inset-top,0px);z-index:15;background:var(--bg);padding-block:10px;margin-top:12px;border-bottom:1px solid var(--line)}
+.toolbar{display:flex;gap:10px 14px;flex-wrap:wrap;align-items:center}
+.tgroup{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap}
+.tgroup .lbl{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.keyval{min-width:52px;text-align:center;font:600 18px var(--f-mono);color:var(--accent)}
+.sel{min-height:36px;padding:4px 8px;border-radius:10px;border:1px solid var(--line);background:var(--surface)}
+.paper{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:20px;margin-top:16px;overflow-x:auto}
+.cifra{font-family:var(--f-mono);font-size:var(--fs,14px);line-height:1.55;min-width:0}
+.cifra .ln{white-space:pre;min-height:1.55em}
+.cifra .ch{color:var(--chord);font-weight:600}
+.cifra .sec{font:700 .82em var(--f-display);letter-spacing:.1em;text-transform:uppercase;color:var(--accent);margin-top:1.1em}
+.cifra .sec:first-child{margin-top:0}
+
+.form{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px;margin:14px 0}
+.field label,.field .lbl{display:block;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-bottom:4px}
+.field input,.field select{width:100%;min-height:40px;padding:7px 10px;border-radius:10px;border:1px solid var(--line);background:var(--surface)}
+.field.full{grid-column:1/-1}
+.split{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:8px}
+.split>*{min-width:0}
+@media (max-width:820px){.split{grid-template-columns:1fr}}
+textarea.code{width:100%;min-height:420px;padding:12px;border-radius:12px;border:1px solid var(--line);background:var(--surface);
+  font:13.5px/1.5 var(--f-mono);white-space:pre;overflow:auto;tab-size:4;resize:vertical}
+.tools{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;align-items:center}
+.tools .chip.mono{font-family:var(--f-mono);font-weight:600;color:var(--chord)}
+.pane-h{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-bottom:6px}
+
+.overlay{position:fixed;inset:0;z-index:50;background:rgba(10,16,32,.6);display:flex;align-items:center;justify-content:center;padding:16px}
+.dialog{background:var(--surface);border:1px solid var(--line);border-radius:16px;max-width:460px;width:100%;max-height:92%;overflow:auto;padding:20px}
+.dialog h2{font-size:22px;margin-bottom:2px}
+.dialog .f{margin-top:14px}
+.dialog .f>.lbl{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-bottom:5px}
+.dialog input[type=text]{width:100%;min-height:40px;padding:7px 10px;border-radius:10px;border:1px solid var(--line);background:var(--bg)}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button{border:0;background:var(--bg);padding:7px 14px;cursor:pointer;min-height:38px}
+.seg button+button{border-left:1px solid var(--line)}
+.seg button[aria-pressed="true"]{background:var(--accent);color:var(--on-accent)}
+.check{display:flex;gap:8px;align-items:center;margin-top:12px}
+.dialog .end{display:flex;gap:8px;justify-content:flex-end;margin-top:20px;flex-wrap:wrap}
+
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(84px + env(safe-area-inset-bottom,0px));z-index:60;background:var(--ink);color:var(--bg);
+  padding:10px 16px;border-radius:10px;max-width:92%;font-size:14px}
+.skel{height:64px;border-radius:12px;background:var(--surface-2);margin-bottom:8px}
+@media (prefers-reduced-motion:no-preference){.skel{animation:pulse 1.4s ease-in-out infinite}@keyframes pulse{50%{opacity:.55}}}
+
+.tright{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.badge{display:inline-flex;align-items:center;justify-content:center;min-width:20px;height:20px;padding:0 6px;border-radius:10px;background:var(--chord);color:#fff;font-size:12px;font-weight:600}
+.authcard{max-width:420px;margin:16px auto;background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:22px}
+.authcard .seg{display:flex}
+</style>
+
+</head>
+<body>
+<div class="wrap" id="app"></div>
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+<div class="overlay" id="overlay" hidden></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script type="module">
+import {initializeApp} from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
+import {getAuth,onAuthStateChanged,signInWithEmailAndPassword,createUserWithEmailAndPassword,signOut,sendEmailVerification,
+  sendPasswordResetEmail,updateProfile} from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
+import {initializeFirestore,persistentLocalCache,persistentMultipleTabManager,collection,doc,onSnapshot as fsOnSnapshot,
+  setDoc,updateDoc,deleteDoc,serverTimestamp} from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
+
+/* ---------- Configuração do projeto ---------- */
+const firebaseConfig={
+  apiKey:"AIzaSyBH_Ih160VFJ4XzU_XCB6u1L-9-iE6Olvs",
+  authDomain:"cifras-86a50.firebaseapp.com",
+  projectId:"cifras-86a50",
+  storageBucket:"cifras-86a50.firebasestorage.app",
+  messagingSenderId:"259680856312",
+  appId:"1:259680856312:web:2397ee6e1e5b5f153d330d"
+};
+/* E-mail da administradora: só ele aprova pessoas e faz backup. Precisa ser igual ao das regras do Firestore. */
+const ADMIN_EMAIL='js5521874@gmail.com';
+
+const fbApp=initializeApp(firebaseConfig);
+const auth=getAuth(fbApp);
+let fs;
+try{fs=initializeFirestore(fbApp,{localCache:persistentLocalCache({tabManager:persistentMultipleTabManager()})})}
+catch(e){fs=initializeFirestore(fbApp,{})}
+
+/* Camada que deixa o código das telas igual ao da versão do Claude */
+const fsDb={collection:name=>({
+  onSnapshot:(ok,err)=>fsOnSnapshot(collection(fs,name),s=>ok({docs:s.docs.map(d=>({id:d.id,data:()=>d.data()})),empty:s.empty,
+    metadata:{fromCache:s.metadata.fromCache}}),err),
+  doc:id=>({set:d=>setDoc(doc(fs,name,id),d),update:d=>updateDoc(doc(fs,name,id),d),delete:()=>deleteDoc(doc(fs,name,id))})
+})};
+const fsDownloads={save:async({filename,data})=>{
+  const blob=data instanceof Blob?data:new Blob([data]);
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement('a');a.href=url;a.download=filename;document.body.append(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),60000);
+  return{status:'saved'};
+}};
+const isAdminUser=u=>!!u&&(u.email||'').toLowerCase()===ADMIN_EMAIL.toLowerCase();
+const SESSION={user:null,isAdmin:false,people:[]};
+
+/* ---------- Dados litúrgicos ---------- */
+const MOMENTS=[
+  {id:'entrada',label:'Entrada'},{id:'penitencial',label:'Ato penitencial'},{id:'gloria',label:'Glória'},
+  {id:'salmo',label:'Salmo responsorial'},{id:'aclamacao',label:'Aclamação ao Evangelho'},{id:'ofertorio',label:'Ofertório'},
+  {id:'santo',label:'Santo'},{id:'cordeiro',label:'Cordeiro de Deus'},{id:'comunhao',label:'Comunhão'},
+  {id:'acao',label:'Ação de graças'},{id:'final',label:'Final'},{id:'adoracao',label:'Adoração ao Santíssimo'},
+  {id:'louvor',label:'Louvor e oração'},{id:'outro',label:'Outro'}
+];
+const SEASONS=[
+  {id:'advento',label:'Advento',c:'roxo'},{id:'natal',label:'Natal',c:'branco'},{id:'anonovo',label:'Ano Novo',c:'branco'},
+  {id:'epifania',label:'Epifania',c:'branco'},{id:'comum',label:'Tempo Comum',c:'verde'},{id:'quaresma',label:'Quaresma',c:'roxo'},
+  {id:'semana-santa',label:'Semana Santa',c:'vermelho'},{id:'triduo',label:'Tríduo Pascal',c:'vermelho'},{id:'pascoa',label:'Páscoa',c:'branco'},
+  {id:'pentecostes',label:'Pentecostes',c:'vermelho'},{id:'solenidades',label:'Solenidades e festas',c:'branco'},
+  {id:'mariano',label:'Nossa Senhora',c:'azul'},{id:'santos',label:'Santos',c:'vermelho'},{id:'qualquer',label:'Qualquer tempo',c:'neutro'}
+];
+const YEARS=[
+  {id:'A',label:'Ano A'},{id:'B',label:'Ano B'},{id:'C',label:'Ano C'},{id:'I',label:'Ano I'},{id:'II',label:'Ano II'}
+];
+const OCCASIONS=['1º Domingo do Advento','Imaculada Conceição','Nossa Senhora de Guadalupe','Natal do Senhor','Sagrada Família','Santa Maria, Mãe de Deus (1º de janeiro)',
+  'Epifania do Senhor','Batismo do Senhor','Quarta-feira de Cinzas','Domingo de Ramos','Quinta-feira Santa','Sexta-feira da Paixão','Vigília Pascal',
+  'Domingo da Páscoa','Ascensão do Senhor','Pentecostes','Santíssima Trindade','Corpus Christi','Sagrado Coração de Jesus','Cristo Rei',
+  'Assunção de Nossa Senhora','Nossa Senhora Aparecida','São Carlo Acutis (12 de outubro)','Todos os Santos','Finados'];
+const mById=Object.fromEntries(MOMENTS.map(m=>[m.id,m]));
+const sById=Object.fromEntries(SEASONS.map(s=>[s.id,s]));
+const dotVar=c=>c==='neutro'?'var(--muted)':'var(--lc-'+c+')';
+const norm=s=>(s||'').normalize('NFD').replace(/\p{M}/gu,'').toLowerCase();
+
+/* ---------- Calendário litúrgico (sugestão automática) ---------- */
+const addDays=(d,n)=>new Date(d.getFullYear(),d.getMonth(),d.getDate()+n);
+const sod=d=>new Date(d.getFullYear(),d.getMonth(),d.getDate());
+function easter(y){
+  const a=y%19,b=Math.floor(y/100),c=y%100,d=Math.floor(b/4),e=b%4,f=Math.floor((b+8)/25),g=Math.floor((b-f+1)/3),
+    h=(19*a+b-d-g+15)%30,i=Math.floor(c/4),k=c%4,l=(32+2*e+2*i-h-k)%7,m=Math.floor((a+11*h+22*l)/451),
+    mo=Math.floor((h+l-7*m+114)/31),da=((h+l-7*m+114)%31)+1;
+  return new Date(y,mo-1,da);
+}
+function adventStart(y){const d=new Date(y,11,24);return addDays(d,-d.getDay()-21)}
+function litYear(date){
+  const d=sod(date),y=d.getFullYear(),Y=d>=adventStart(y)?y:y-1;
+  return ['A','B','C'][Y%3];
+}
+function seasonOn(date){
+  const d=sod(date),y=d.getFullYear(),t=+d;
+  if(d.getMonth()===11&&d.getDate()===31)return 'anonovo';
+  if(d.getMonth()===0&&d.getDate()===1)return 'anonovo';
+  if(t>=+adventStart(y))return d.getDate()<=24&&d.getMonth()===11?'advento':'natal';
+  let epi=new Date(y,0,2);epi=addDays(epi,(7-epi.getDay())%7);
+  const bap=epi.getDate()>=7?addDays(epi,1):addDays(epi,7);
+  if(t===+epi)return 'epifania';
+  if(t<=+bap)return 'natal';
+  const E=easter(y);
+  if(t<+addDays(E,-46))return 'comum';
+  if(t<+addDays(E,-7))return 'quaresma';
+  if(t<+addDays(E,-3))return 'semana-santa';
+  if(t<+E)return 'triduo';
+  if(t<+addDays(E,49))return 'pascoa';
+  if(t===+addDays(E,49))return 'pentecostes';
+  return 'comum';
+}
+
+/* ---------- Acordes ---------- */
+const SHARP=['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
+const FLAT=['C','Db','D','Eb','E','F','Gb','G','Ab','A','Bb','B'];
+const MAJ=['C','Db','D','Eb','E','F','F#','G','Ab','A','Bb','B'];
+const MIN=['Cm','C#m','Dm','Ebm','Em','Fm','F#m','Gm','G#m','Am','Bbm','Bm'];
+const FLAT_KEYS=new Set(['F','Bb','Eb','Ab','Db','Gb','Dm','Gm','Cm','Fm','Bbm','Ebm']);
+const NIDX={C:0,D:2,E:4,F:5,G:7,A:9,B:11};
+const Q='(?:maj|min|dim|aug|sus|add|m|M|°|º|\\+|-|\\d|#|b)*';
+const CHORD_RE=new RegExp('^([A-G])([#b]?)('+Q+'(?:\\([^)]*\\))?'+Q+')(?:\\/([A-G])([#b]?))?$');
+const SYM=/^(\||\|\||-|–|—|\/|%|\.{2,}|\d?x\d?|\(?x\d\)?)$/i;
+const semi=(r,a)=>(NIDX[r]+(a==='#'?1:a==='b'?-1:0)+12)%12;
+function parseKey(k){const m=/^([A-G])([#b]?)(m|min)?$/.exec((k||'').trim());return m?{s:semi(m[1],m[2]),minor:!!m[3]}:null}
+const canonKey=(s,minor)=>(minor?MIN:MAJ)[((s%12)+12)%12];
+function keyAfter(k,n){const p=parseKey(k);return p?canonKey(p.s+n,p.minor):''}
+function normKey(k){const p=parseKey(k);return p?canonKey(p.s,p.minor):''}
+function isChordTok(t){
+  if(CHORD_RE.test(t))return true;
+  const inner=t.replace(/^\(+/,'').replace(/\)+$/,'');
+  return inner!==''&&CHORD_RE.test(inner);
+}
+function isChordLine(s){
+  const tk=s.trim().split(/\s+/);let has=false;
+  if(!tk[0])return false;
+  for(const t of tk){
+    if(SYM.test(t))continue;
+    if(isChordTok(t)){has=true;continue}
+    return false;
+  }
+  return has;
+}
+function transposeTok(tok,n,fl){
+  const names=fl?FLAT:SHARP;
+  const fmt=cm=>names[(semi(cm[1],cm[2])+n+120)%12]+cm[3]+(cm[4]?'/'+names[(semi(cm[4],cm[5])+n+120)%12]:'');
+  const w=/^(\(*)(.*?)(\)*)$/.exec(tok);
+  let cm=CHORD_RE.exec(w[2]);
+  if(cm)return w[1]+fmt(cm)+w[3];
+  cm=CHORD_RE.exec(tok);
+  return cm?fmt(cm):tok;
+}
+function transposeLine(line,n,fl){
+  let out='',m;const re=/\S+/g;
+  while((m=re.exec(line))){
+    while(out.length<m.index)out+=' ';
+    if(out.length&&!/\s$/.test(out))out+=' ';
+    out+=transposeTok(m[0],n,fl);
+  }
+  return out;
+}
+const SEC_ONLY=/^\s*\[([^\]]+)\]\s*:?\s*$/;
+const SEC_WORD=/^\s*((?:intro(?:du[cç][aã]o)?|estrofe|verso|refr[aã]o|coro|ponte|final|solo|interl[uú]dio|instrumental|coda|pr[eé]-refr[aã]o|tag)\s*\d*)\s*:?\s*$/i;
+const SEC_REST=/^\s*\[([^\]]+)\]\s*(\S.*)$/;
+const LABEL_REST=/^\s*([A-Za-zÀ-ÿ]{2,20}(?: [A-Za-zÀ-ÿ]{1,20})?\s*\d*):\s*(\S.*)$/;
+function classify(line){
+  if(!line.trim())return{t:'blank'};
+  let m;
+  if((m=SEC_ONLY.exec(line))||(m=SEC_WORD.exec(line)))return{t:'sec',label:m[1].trim()};
+  if((m=SEC_REST.exec(line))&&isChordLine(m[2]))return{t:'sc',label:m[1].trim(),rest:m[2]};
+  if((m=LABEL_REST.exec(line))&&isChordLine(m[2]))return{t:'sc',label:m[1].trim(),rest:m[2]};
+  if(isChordLine(line))return{t:'chord'};
+  return{t:'lyric'};
+}
+const cleanLines=text=>(text||'').replace(/\r/g,'').split('\n').map(l=>l.replace(/\t/g,'    ').replace(/\s+$/,''));
+function inferKey(text){
+  for(const l of cleanLines(text)){
+    const c=classify(l);
+    const src=c.t==='chord'?l:c.t==='sc'?c.rest:null;
+    if(!src)continue;
+    for(const t of src.trim().split(/\s+/)){
+      const m=CHORD_RE.exec(t.replace(/^\(+/,'').replace(/\)+$/,''));
+      if(m)return canonKey(semi(m[1],m[2]),/^m(?!aj)|^min/.test(m[3]));
+    }
+  }
+  return '';
+}
+function songLines(text,n,fl){
+  const out=[];
+  for(const l of cleanLines(text)){
+    const c=classify(l);
+    if(c.t==='blank')out.push({t:'blank',text:''});
+    else if(c.t==='sec')out.push({t:'sec',text:c.label});
+    else if(c.t==='sc'){out.push({t:'sec',text:c.label});out.push({t:'chord',text:n?transposeLine(c.rest.trim(),n,fl):c.rest.trim()})}
+    else if(c.t==='chord')out.push({t:'chord',text:n?transposeLine(l,n,fl):l});
+    else out.push({t:'lyric',text:l});
+  }
+  const res=[];
+  for(const x of out){if(x.t==='blank'&&(!res.length||res[res.length-1].t==='blank'))continue;res.push(x)}
+  while(res.length&&res[res.length-1].t==='blank')res.pop();
+  return res;
+}
+function transposeText(text,n,fl){
+  return cleanLines(text).map(l=>{
+    const c=classify(l);
+    if(c.t==='chord')return transposeLine(l,n,fl);
+    if(c.t==='sc')return l.slice(0,l.length-c.rest.length)+transposeLine(c.rest,n,fl);
+    return l;
+  }).join('\n');
+}
+function flatsFor(key,n,text){
+  const k=key||inferKey(text);
+  if(k)return FLAT_KEYS.has(keyAfter(k,n));
+  return /(^|\s)[A-G]b/.test(text||'');
+}
+function harmonicField(key){
+  const p=parseKey(key);if(!p)return[];
+  const fl=FLAT_KEYS.has(canonKey(p.s,p.minor)),names=fl?FLAT:SHARP;
+  const iv=p.minor?[0,2,3,5,7,8,10]:[0,2,4,5,7,9,11];
+  const ql=p.minor?['m','dim','','m','m','','']:['','m','m','','','m','dim'];
+  const out=iv.map((x,i)=>names[(p.s+x)%12]+ql[i]);
+  out.push(names[(p.s+7)%12]+'7');
+  return out;
+}
+
+/* ---------- Utilidades de interface ---------- */
+const $app=document.getElementById('app');
+function h(tag,props,...kids){
+  const el=document.createElement(tag);
+  for(const[k,v]of Object.entries(props||{})){
+    if(v==null||v===false)continue;
+    if(k==='class')el.className=v;
+    else if(k.startsWith('on'))el.addEventListener(k.slice(2),v);
+    else if(['value','checked','disabled','selected'].includes(k))el[k]=v;
+    else el.setAttribute(k,v===true?'':v);
+  }
+  const add=x=>{if(x==null||x===false)return;if(Array.isArray(x))x.forEach(add);else el.append(x.nodeType?x:document.createTextNode(String(x)))};
+  kids.forEach(add);
+  return el;
+}
+const ICONS={plus:'<path d="M12 5v14M5 12h14"/>',back:'<path d="M15 18l-6-6 6-6"/>',minus:'<path d="M5 12h14"/>',
+  edit:'<path d="M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4"/>',download:'<path d="M12 4v11M7 11l5 5 5-5M5 20h14"/>',
+  trash:'<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>',copy:'<path d="M9 9h10v10H9zM5 15V5h10"/>',
+  search:'<path d="M20 20l-4.2-4.2M11 18a7 7 0 1 1 0-14 7 7 0 0 1 0 14z"/>'};
+function ico(n){const s=h('span',{class:'ico','aria-hidden':'true'});s.innerHTML='<svg viewBox="0 0 24 24">'+ICONS[n]+'</svg>';return s}
+function btn(label,opts={}){
+  return h('button',{type:'button',class:'btn'+(opts.cls?' '+opts.cls:''),onclick:opts.on,disabled:opts.disabled,'aria-label':opts.aria},opts.icon?ico(opts.icon):null,label);
+}
+let toastT;
+function toast(msg){
+  const t=document.getElementById('toast');t.textContent=msg;t.hidden=false;
+  clearTimeout(toastT);toastT=setTimeout(()=>{t.hidden=true},3800);
+}
+const newId=()=>'c'+Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const dbMsg=e=>e&&(e.code==='quota_exceeded'||e.code==='resource-exhausted')?'A biblioteca está cheia. Apague cifras antigas.':
+  e&&(e.code==='invalid_argument'||e.code==='permission-denied')?'Você não tem permissão para alterar a biblioteca. Peça acesso de colaborador.':
+  'Não foi possível salvar agora. Tente de novo em instantes.';
+
+/* ---------- Estado ---------- */
+let db=null,downloads=null;
+const S={songs:new Map(),loaded:false,slow:false,noDb:false,canWrite:true,
+  f:{q:'',moment:'',season:'',year:''},sel:[],n:0,curId:null,libMounted:false};
+const today=new Date();
+const TODAY={season:seasonOn(today),year:litYear(today)};
+function route(){
+  const hs=location.hash.slice(1);
+  if(hs.startsWith('cifra-'))return{name:'song',id:hs.slice(6)};
+  if(hs.startsWith('editar-'))return{name:'edit',id:hs.slice(7)};
+  if(hs==='nova')return{name:'edit',id:''};
+  if(hs==='pessoas')return{name:'people'};
+  return{name:'lib'};
+}
+const go=hash=>{location.hash=hash};
+function renderRoute(){
+  S.libMounted=false;S.editMounted=false;
+  window.scrollTo(0,0);
+  const r=route();
+  if(r.name!=='song')S.curId=null;
+  $app.textContent='';
+  if(r.name==='lib')renderLibrary();
+  else if(r.name==='song')renderSong(r.id);
+  else if(r.name==='people')renderPeople();
+  else renderEditor(r.id);
+}
+function topbar(right){
+  const logo=h('span');
+  logo.innerHTML='<svg width="38" height="38" viewBox="0 0 38 38" aria-hidden="true"><rect width="38" height="38" rx="10" fill="#1F3F8F"/><rect x="17" y="7" width="3.2" height="21" rx="1.2" fill="#fff"/><rect x="10.5" y="12.5" width="16.2" height="3.2" rx="1.2" fill="#fff"/><ellipse cx="14.6" cy="28.6" rx="4.6" ry="3.3" transform="rotate(-18 14.6 28.6)" fill="#FF7A8E"/></svg>';
+  return h('header',{class:'topbar'},
+    h('a',{class:'brand',href:'#biblioteca'},logo,h('div',null,h('b',null,'Cifras'),h('span',null,'Ministério São Carlo Acutis'))),
+    h('div',{class:'tright'},right||null,sessionControls()));
+}
+function loadingBlock(){
+  return h('div',null,h('div',{class:'skel'}),h('div',{class:'skel'}),h('div',{class:'skel'}),
+    S.slow?h('p',{class:'muted small'},'A biblioteca está demorando para responder. Confira a conexão com a internet.'):null);
+}
+function noDbBlock(){
+  return h('div',{class:'empty'},h('h2',null,'Biblioteca indisponível'),
+    h('p',null,'Esta página precisa ser aberta pelo Claude, com a sua conta, para guardar e mostrar as cifras.'));
+}
+
+/* ---------- Cifra: desenho ---------- */
+function drawSheet(el,lines){
+  el.textContent='';
+  for(const l of lines){
+    if(l.t==='blank')el.append(h('div',{class:'ln'},' '));
+    else if(l.t==='sec')el.append(h('div',{class:'sec'},l.text));
+    else if(l.t==='lyric')el.append(h('div',{class:'ln'},l.text));
+    else{
+      const d=h('div',{class:'ln'});
+      for(const p of l.text.match(/\S+|\s+/g)||[])d.append(/\S/.test(p)?h('span',{class:'ch'},p):document.createTextNode(p));
+      el.append(d);
+    }
+  }
+}
+function tagsFor(s){
+  const t=[];
+  if(s.moment&&mById[s.moment])t.push(h('span',{class:'tag'},mById[s.moment].label));
+  if(s.season&&sById[s.season])t.push(h('span',{class:'tag'},h('i',{class:'dot',style:'--dot:'+dotVar(sById[s.season].c)}),sById[s.season].label));
+  for(const y of s.years||[])t.push(h('span',{class:'tag'},'Ano '+y));
+  return t;
+}
+function normSong(id,d){
+  return{id,title:d.title||'Sem título',artist:d.artist||'',key:d.key||'',capo:Number(d.capo)||0,moment:d.moment||'',season:d.season||'',
+    years:Array.isArray(d.years)?d.years:[],occasion:d.occasion||'',text:d.text||'',createdAt:d.createdAt||'',updatedAt:d.updatedAt||''};
+}
+
+/* ---------- Biblioteca ---------- */
+function fit(s){
+  const f=S.f;
+  if(f.moment&&s.moment!==f.moment)return 0;
+  let generic=false;
+  if(f.season){
+    if(s.season===f.season){}else if(!s.season||s.season==='qualquer')generic=true;else return 0;
+  }
+  if(f.year){
+    if(s.years.includes(f.year)){}else if(!s.years.length)generic=true;else return 0;
+  }
+  return generic?1:2;
+}
+function visible(){
+  const q=norm(S.f.q);
+  const all=[...S.songs.values()].filter(s=>!q||norm(s.title+' '+s.artist+' '+s.occasion).includes(q));
+  const by=(a,b)=>a.title.localeCompare(b.title,'pt-BR');
+  const exact=all.filter(s=>fit(s)===2).sort(by),gen=all.filter(s=>fit(s)===1).sort(by);
+  return{exact,gen};
+}
+function songRow(s){
+  const i=S.sel.indexOf(s.id);
+  const pick=h('button',{type:'button',class:'pick','aria-pressed':String(i>=0),'aria-label':'Selecionar '+s.title,
+    onclick:()=>{const k=S.sel.indexOf(s.id);if(k>=0)S.sel.splice(k,1);else S.sel.push(s.id);refreshLibrary()}},i>=0?String(i+1):'');
+  const sub=[s.artist,s.occasion].filter(Boolean).join(' · ');
+  return h('article',{class:'row'},pick,
+    h('a',{class:'main',href:'#cifra-'+s.id},h('h3',null,s.title),sub?h('p',{class:'sub'},sub):null,h('div',{class:'tags'},tagsFor(s))),
+    s.key?h('div',{class:'keybox'},'Tom',h('b',null,s.key)):h('span'));
+}
+function refreshLibrary(){
+  if(!S.libMounted)return;
+  const mount=document.getElementById('listMount');mount.textContent='';
+  if(!S.loaded){mount.append(loadingBlock());drawBar();return}
+  if(!S.songs.size){
+    mount.append(h('div',{class:'empty'},h('h2',null,'Nenhuma cifra ainda'),
+      h('p',null,'Crie a primeira cifra do ministério ou cole uma cifra copiada de outro site. Os acordes vão em cima da letra.'),
+      S.canWrite?btn('Nova cifra',{icon:'plus',cls:'primary',on:()=>go('nova')}):null));
+    drawBar();return;
+  }
+  const{exact,gen}=visible();
+  if(!exact.length&&!gen.length){
+    mount.append(h('div',{class:'empty'},h('h2',null,'Nenhum canto encontrado'),h('p',null,'Tente outro filtro ou limpe a busca.'),
+      btn('Limpar filtros',{on:()=>{S.f={q:'',moment:'',season:'',year:''};renderRoute()}})));
+    drawBar();return;
+  }
+  const n=exact.length+gen.length;
+  mount.append(h('div',{class:'count'},n+(n===1?' canto':' cantos')+' na biblioteca'+(S.songs.size!==n?' (de '+S.songs.size+')':'')));
+  if(exact.length)mount.append(h('div',{class:'list'},exact.map(songRow)));
+  if(gen.length){
+    mount.append(h('div',{class:'group-title'},'Servem para qualquer '+(S.f.season&&S.f.year?'tempo ou ano':S.f.season?'tempo':'ano')));
+    mount.append(h('div',{class:'list'},gen.map(songRow)));
+  }
+  drawBar();
+}
+function drawBar(){
+  const old=document.getElementById('selbar');if(old)old.remove();
+  if(!S.sel.length)return;
+  const sel=S.sel.filter(id=>S.songs.has(id));S.sel=sel;
+  if(!sel.length)return;
+  const bar=h('div',{class:'bar',id:'selbar'},h('div',{class:'in'},
+    h('b',null,sel.length+(sel.length===1?' cifra selecionada':' cifras selecionadas')),
+    h('div',{class:'acts'},
+      sel.length>1?btn('Ordem da missa',{cls:'sm',on:()=>{
+        const ix=id=>{const k=MOMENTS.findIndex(m=>m.id===S.songs.get(id).moment);return k<0?99:k};
+        S.sel=S.sel.map((id,i)=>[id,i]).sort((a,b)=>ix(a[0])-ix(b[0])||a[1]-b[1]).map(x=>x[0]);refreshLibrary();toast('Cifras na ordem da missa')}}):null,
+      btn('Limpar',{cls:'sm',on:()=>{S.sel=[];refreshLibrary()}}),
+      btn('Baixar PDF',{icon:'download',cls:'primary sm',on:()=>openPdf(S.sel.map(id=>({song:S.songs.get(id),n:0})))}))));
+  document.body.append(bar);
+}
+function chipRow(label,opts,key,withDot){
+  const row=h('div',{class:'chips'});
+  const draw=()=>{[...row.children].forEach(b=>b.setAttribute('aria-pressed',String(S.f[key]===b.dataset.v)))};
+  for(const o of[{id:'',label:'Todos'},...opts]){
+    row.append(h('button',{type:'button',class:'chip','data-v':o.id,'aria-pressed':String(S.f[key]===o.id),
+      onclick:()=>{S.f[key]=o.id;draw();refreshLibrary()}},
+      withDot&&o.c?h('i',{class:'dot',style:'--dot:'+dotVar(o.c)}):null,o.label));
+  }
+  return h('div',{class:'fgroup'},h('div',{class:'lbl'},label),row);
+}
+function renderLibrary(){
+  S.libMounted=true;
+  const sObj=sById[TODAY.season];
+  const wk=TODAY.season==='comum'?' · Dias de semana: Ano '+(today.getFullYear()%2?'I':'II'):'';
+  const strip=h('section',{class:'today'},
+    h('div',null,h('small',null,'Hoje · '+today.toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long'})),
+      h('strong',null,h('i',{class:'dot',style:'--dot:'+dotVar(sObj.c)}),sObj.label+' · Ano '+TODAY.year),
+      h('p',null,'Domingos: Ano '+TODAY.year+wk+'. Sugestão pelo calendário, confira o calendário litúrgico da sua diocese.')),
+    btn('Ver cantos de hoje',{cls:'sm',on:()=>{S.f.season=TODAY.season;S.f.year=TODAY.year;renderRoute()}}));
+  const search=h('div',{class:'search'},ico('search'),
+    h('input',{type:'search',id:'q',placeholder:'Buscar por título, autor ou celebração','aria-label':'Buscar',value:S.f.q,
+      oninput:e=>{S.f.q=e.target.value;refreshLibrary()}}));
+  $app.append(
+    topbar(S.canWrite&&!S.noDb?btn('Nova cifra',{icon:'plus',cls:'primary',on:()=>go('nova')}):null),
+    strip,search,
+    chipRow('Momento da missa',MOMENTS,'moment',false),
+    chipRow('Tempo litúrgico',SEASONS,'season',true),
+    chipRow('Ano litúrgico',YEARS,'year',false),
+    h('div',{id:'listMount'}));
+  if(S.noDb)document.getElementById('listMount').append(noDbBlock());
+  else refreshLibrary();
+}
+
+/* ---------- Cifra aberta ---------- */
+function renderSong(id){
+  $app.append(topbar());
+  if(S.noDb){$app.append(noDbBlock());return}
+  if(S.curId!==id){S.curId=id;S.n=0}
+  const s=S.songs.get(id);
+  if(!s){
+    $app.append(S.loaded?h('div',{class:'empty'},h('h2',null,'Cifra não encontrada'),h('p',null,'Ela pode ter sido apagada por outra pessoa.'),btn('Voltar à biblioteca',{on:()=>go('biblioteca')})):loadingBlock());
+    return;
+  }
+  const key=s.key||inferKey(s.text),mode=parseKey(key)&&parseKey(key).minor;
+  let fs=14;try{fs=Number(localStorage.getItem('cifras-fs'))||14}catch(e){}
+  const paper=h('div',{class:'paper'}),sheet=h('div',{class:'cifra',style:'--fs:'+fs+'px'});
+  paper.append(sheet);
+  const keyVal=h('span',{class:'keyval'}),sel=h('select',{class:'sel','aria-label':'Tom'});
+  const draw=()=>{
+    const fl=flatsFor(key,S.n,s.text);
+    drawSheet(sheet,songLines(s.text,S.n,fl));
+    const shown=key?keyAfter(key,S.n):(S.n?(S.n>6?S.n-12:S.n)+'':'—');
+    keyVal.textContent=shown;
+    if(key)sel.value=shown;
+    reset.hidden=!S.n;save.hidden=!S.n||!S.canWrite;
+  };
+  const shift=d=>{S.n=((S.n+d)%12+12)%12;draw()};
+  if(key)for(const k of(mode?MIN:MAJ))sel.append(h('option',{value:k},k));
+  sel.addEventListener('change',()=>{S.n=((parseKey(sel.value).s-parseKey(key).s)%12+12)%12;draw()});
+  const reset=btn('Tom original',{cls:'sm',on:()=>{S.n=0;draw()}});
+  const save=btn('Salvar neste tom',{cls:'sm',on:async()=>{
+    try{
+      const fl=flatsFor(key,S.n,s.text);
+      await db.collection('songs').doc(id).update({text:transposeText(s.text,S.n,fl),key:key?keyAfter(key,S.n):'',updatedAt:new Date().toISOString()});
+      S.n=0;toast('Cifra salva no novo tom');
+    }catch(e){toast(dbMsg(e))}}});
+  const setFs=d=>{fs=Math.min(26,Math.max(10,fs+d));sheet.style.setProperty('--fs',fs+'px');try{localStorage.setItem('cifras-fs',fs)}catch(e){}};
+  const tools=h('div',{class:'toolbar'},
+    h('div',{class:'tgroup'},h('span',{class:'lbl'},'Tom'),
+      h('button',{type:'button',class:'btn sm','aria-label':'Descer meio tom',onclick:()=>shift(-1)},ico('minus')),keyVal,
+      h('button',{type:'button',class:'btn sm','aria-label':'Subir meio tom',onclick:()=>shift(1)},ico('plus')),
+      key?sel:null,reset,save),
+    h('div',{class:'tgroup'},h('span',{class:'lbl'},'Letra'),
+      h('button',{type:'button',class:'btn sm','aria-label':'Diminuir letra',onclick:()=>setFs(-1)},'A−'),
+      h('button',{type:'button',class:'btn sm','aria-label':'Aumentar letra',onclick:()=>setFs(1)},'A+')));
+  const actions=h('div',{class:'toolbar',style:'margin-top:10px'});
+  const delArea=h('span',{class:'tgroup'});
+  const drawDel=confirmMode=>{
+    delArea.textContent='';
+    if(!S.canWrite)return;
+    if(!confirmMode)delArea.append(btn('Excluir',{icon:'trash',cls:'sm danger',on:()=>drawDel(true)}));
+    else delArea.append(btn('Confirmar exclusão',{cls:'sm danger',on:async()=>{
+      try{await db.collection('songs').doc(id).delete();toast('Cifra excluída');go('biblioteca')}catch(e){toast(dbMsg(e))}}}),
+      btn('Cancelar',{cls:'sm',on:()=>drawDel(false)}));
+  };
+  drawDel(false);
+  actions.append(
+    btn('Baixar PDF',{icon:'download',cls:'primary sm',on:()=>openPdf([{song:s,n:S.n}])}),
+    S.canWrite?btn('Editar',{icon:'edit',cls:'sm',on:()=>go('editar-'+id)}):null,
+    btn('Copiar',{icon:'copy',cls:'sm',on:()=>copyText(songLines(s.text,S.n,flatsFor(key,S.n,s.text)).map(l=>l.t==='sec'?'['+l.text+']':l.text).join('\n'))}),
+    S.canWrite?btn('Duplicar',{cls:'sm',on:async()=>{
+      const nid=newId(),now=new Date().toISOString(),{id:_i,...rest}=s;
+      try{await db.collection('songs').doc(nid).set({...rest,title:s.title+' (cópia)',createdAt:now,updatedAt:now});go('editar-'+nid)}catch(e){toast(dbMsg(e))}}}):null,
+    delArea);
+  const meta=[key?'Tom original '+key:'',s.capo?'Capotraste na '+s.capo+'ª casa':'',s.occasion].filter(Boolean).join(' · ');
+  $app.append(
+    h('a',{class:'back',href:'#biblioteca'},ico('back'),'Biblioteca'),
+    h('div',{class:'songhead'},h('h1',null,s.title),s.artist?h('p',{class:'artist'},s.artist):null,
+      h('div',{class:'tags'},tagsFor(s)),meta?h('p',{class:'muted small',style:'margin:8px 0 0'},meta):null),
+    h('div',{class:'sticky'},tools,actions),paper);
+  draw();
+}
+async function copyText(t){
+  try{await navigator.clipboard.writeText(t);toast('Cifra copiada');return}catch(e){}
+  try{const ta=h('textarea',{style:'position:fixed;opacity:0'});ta.value=t;document.body.append(ta);ta.select();
+    const ok=document.execCommand('copy');ta.remove();toast(ok?'Cifra copiada':'Não foi possível copiar. Selecione o texto na tela.')}
+  catch(e){toast('Não foi possível copiar. Selecione o texto na tela.')}
+}
+
+/* ---------- Editor ---------- */
+function renderEditor(id){
+  $app.append(topbar());
+  if(S.noDb){$app.append(noDbBlock());return}
+  const ex=id?S.songs.get(id):null;
+  if(id&&!ex){$app.append(S.loaded?h('div',{class:'empty'},h('h2',null,'Cifra não encontrada'),btn('Voltar à biblioteca',{on:()=>go('biblioteca')})):loadingBlock());return}
+  if(!S.canWrite){$app.append(h('div',{class:'empty'},h('h2',null,'Somente leitura'),h('p',null,'Você pode ler e baixar as cifras. Para criar ou editar, peça acesso de colaborador a quem criou o site.')));return}
+  const sid=id||newId(),cur=ex||normSong(sid,{});
+  const years=new Set(cur.years);let dirty=false;
+  const mark=()=>{dirty=true};
+  const mk=(lbl,el,cls)=>h('div',{class:'field'+(cls?' '+cls:'')},h('label',{for:el.id},lbl),el);
+  const title=h('input',{id:'f-title',type:'text',value:cur.title==='Sem título'?'':cur.title,maxlength:'120',oninput:mark});
+  const artist=h('input',{id:'f-artist',type:'text',value:cur.artist,maxlength:'120',oninput:mark});
+  const keyS=h('select',{id:'f-key',onchange:()=>{mark();drawChords()}},h('option',{value:''},'Não definido'),
+    h('optgroup',{label:'Maiores'},MAJ.map(k=>h('option',{value:k},k))),h('optgroup',{label:'Menores'},MIN.map(k=>h('option',{value:k},k))));
+  keyS.value=normKey(cur.key);
+  const capo=h('select',{id:'f-capo',onchange:mark},h('option',{value:'0'},'Sem capotraste'),
+    Array.from({length:11},(_,i)=>h('option',{value:String(i+1)},(i+1)+'ª casa')));
+  capo.value=String(cur.capo);
+  const mom=h('select',{id:'f-moment',onchange:mark},h('option',{value:''},'Não definido'),MOMENTS.map(m=>h('option',{value:m.id},m.label)));
+  mom.value=cur.moment;
+  const sea=h('select',{id:'f-season',onchange:mark},h('option',{value:''},'Não definido'),SEASONS.map(s=>h('option',{value:s.id},s.label)));
+  sea.value=cur.season;
+  const occ=h('input',{id:'f-occ',type:'text',list:'occ-list',value:cur.occasion,maxlength:'120',placeholder:'Ex.: Domingo de Ramos',oninput:mark});
+  const dl=h('datalist',{id:'occ-list'},OCCASIONS.map(o=>h('option',{value:o})));
+  const yrow=h('div',{class:'chips'},YEARS.map(y=>h('button',{type:'button',class:'chip','aria-pressed':String(years.has(y.id)),
+    onclick:e=>{years.has(y.id)?years.delete(y.id):years.add(y.id);e.currentTarget.setAttribute('aria-pressed',String(years.has(y.id)));mark()}},y.label)));
+  const yf=h('div',{class:'field full'},h('div',{class:'lbl'},'Ano litúrgico'),yrow,
+    h('p',{class:'muted small',style:'margin:6px 0 0'},'A, B e C são os domingos e solenidades. I e II são os dias de semana do Tempo Comum. Deixe vazio se o canto serve para qualquer ano.'));
+  const ta=h('textarea',{id:'f-text',class:'code',wrap:'off',spellcheck:'false',autocapitalize:'off',autocomplete:'off','aria-label':'Texto da cifra'});
+  ta.value=cur.text;
+  ta.placeholder='[Intro] G D Em C\n\n[Estrofe]\nG           D\nPrimeira linha da letra\nEm          C\nSegunda linha da letra\n\n[Refrão]\nC        G\nLetra do refrão';
+  const prev=h('div',{class:'cifra paper',style:'margin:0;--fs:13px;min-height:200px'});
+  let pt;const drawPrev=()=>{clearTimeout(pt);pt=setTimeout(()=>drawSheet(prev,songLines(ta.value,0,false)),120)};
+  ta.addEventListener('input',()=>{mark();drawPrev()});
+  const ins=t=>{ta.setRangeText(t,ta.selectionStart,ta.selectionEnd,'end');ta.focus();mark();drawPrev()};
+  const secs=h('div',{class:'tools'},h('span',{class:'muted small'},'Seção:'),
+    ['Intro','Estrofe','Refrão','Ponte','Final'].map(s=>h('button',{type:'button',class:'chip',onclick:()=>{
+      const pre=ta.selectionStart>0&&ta.value[ta.selectionStart-1]!=='\n'?'\n':'';ins(pre+'['+s+']\n')}},s)));
+  const chordsBox=h('div',{class:'tools'});
+  function drawChords(){
+    chordsBox.textContent='';
+    const f=harmonicField(keyS.value);
+    if(!f.length){chordsBox.append(h('span',{class:'muted small'},'Escolha o tom para ver os acordes dele.'));return}
+    chordsBox.append(h('span',{class:'muted small'},'Acordes de '+keyS.value+':'),f.map(c=>h('button',{type:'button',class:'chip mono',onclick:()=>ins(c+' ')},c)));
+  }
+  const err=h('p',{class:'small',style:'color:var(--danger);margin:8px 0 0',hidden:true});
+  const saveB=btn('Salvar cifra',{cls:'primary',on:async()=>{
+    const t=title.value.trim(),tx=ta.value.replace(/\r/g,'').replace(/\s+$/,'');
+    if(!t||!tx){err.hidden=false;err.textContent=!t?'Dê um título à cifra.':'Escreva a cifra antes de salvar.';(!t?title:ta).focus();return}
+    err.hidden=true;saveB.disabled=true;
+    const now=new Date().toISOString();
+    try{
+      await db.collection('songs').doc(sid).set({title:t,artist:artist.value.trim(),key:keyS.value,capo:Number(capo.value)||0,moment:mom.value,season:sea.value,
+        years:YEARS.filter(y=>years.has(y.id)).map(y=>y.id),occasion:occ.value.trim(),text:tx,createdAt:cur.createdAt||now,updatedAt:now});
+      dirty=false;toast('Cifra salva');go('cifra-'+sid);
+    }catch(e){saveB.disabled=false;toast(dbMsg(e))}}});
+  let askCancel=false;
+  const cancelB=btn('Cancelar',{on:()=>{
+    if(dirty&&!askCancel){askCancel=true;cancelB.lastChild.textContent='Descartar alterações?';return}
+    go(ex?'cifra-'+sid:'biblioteca')}});
+  $app.append(
+    h('a',{class:'back',href:ex?'#cifra-'+sid:'#biblioteca'},ico('back'),ex?'Voltar à cifra':'Biblioteca'),
+    h('h1',{style:'font-size:30px'},ex?'Editar cifra':'Nova cifra'),
+    h('div',{class:'form'},mk('Título',title,'full'),mk('Autor ou grupo',artist),mk('Tom',keyS),mk('Capotraste',capo),
+      mk('Momento da missa',mom),mk('Tempo litúrgico',sea),mk('Celebração (opcional)',occ),dl,yf),
+    h('div',{class:'split'},
+      h('div',null,h('div',{class:'pane-h'},'Cifra'),ta,secs,chordsBox,
+        h('p',{class:'muted small',style:'margin:10px 0 0'},'Escreva os acordes numa linha acima da letra, alinhados com a sílaba. Pode colar cifras copiadas de outros sites.')),
+      h('div',null,h('div',{class:'pane-h'},'Prévia (acordes em vermelho)'),prev)),
+    err,
+    h('div',{class:'bar'},h('div',{class:'in'},h('span',{class:'muted small'},ex?'Alterações valem para todo o ministério.':'A cifra fica na biblioteca compartilhada.'),
+      h('div',{class:'acts'},cancelB,saveB))));
+  S.editMounted=true;
+  drawChords();drawSheet(prev,songLines(ta.value,0,false));
+  if(!ex)title.focus();
+}
+
+/* ---------- PDF ---------- */
+const PDF_SAFE=s=>String(s==null?'':s).replace(/[^\u0000-ÿ‘’“”–—•…]/g,'?');
+function buildPdf(items,o){
+  const{jsPDF}=window.jspdf;
+  const doc=new jsPDF({unit:'mm',format:'a4',compress:true});
+  const PW=210,PH=297,M=16,TOP=16,BOT=20,GUT=8,CW=PW-2*M,PT=0.352778,maxY=PH-BOT;
+  const NAVY=[19,32,59],ACC=[31,63,143],RED=[194,31,58],MUT=[96,108,132],LINE=[205,212,226];
+  const pageTitle={1:items.length>1?'Repertório':items[0].song.title};
+  let page=1;
+  const newPage=t=>{doc.addPage();page++;pageTitle[page]=t};
+  const color=c=>doc.setTextColor(c[0],c[1],c[2]);
+  if(items.length>1){
+    doc.setFont('helvetica','bold');doc.setFontSize(28);color(NAVY);doc.text('Repertório',M,TOP+10);
+    let y=TOP+20;
+    doc.setFont('helvetica','normal');doc.setFontSize(13);color(ACC);
+    if(o.celeb){doc.text(PDF_SAFE(o.celeb),M,y);y+=7}
+    doc.setFontSize(10);color(MUT);
+    doc.text(PDF_SAFE(new Date().toLocaleDateString('pt-BR',{day:'numeric',month:'long',year:'numeric'})),M,y);y+=12;
+    items.forEach((it,i)=>{
+      if(y>maxY-6){newPage('Repertório');y=TOP}
+      const s=it.song,k=s.key?keyAfter(s.key,it.n):'';
+      doc.setFont('helvetica','bold');doc.setFontSize(12);color(ACC);doc.text(String(i+1),M,y);
+      doc.setFont('helvetica','normal');doc.setFontSize(8.5);color(MUT);
+      doc.text(PDF_SAFE((mById[s.moment]?mById[s.moment].label:'').toUpperCase()),M+9,y-3.6);
+      doc.setFontSize(12);color(NAVY);doc.text(PDF_SAFE(doc.splitTextToSize(s.title,CW-40)[0]),M+9,y+0.6);
+      if(k){doc.setFont('courier','bold');doc.text(PDF_SAFE(k),PW-M,y+0.6,{align:'right'})}
+      doc.setDrawColor(LINE[0],LINE[1],LINE[2]);doc.setLineWidth(0.2);doc.line(M,y+3.2,PW-M,y+3.2);
+      y+=10.5;
+    });
+  }
+  items.forEach((it,idx)=>{
+    const s=it.song;
+    if(idx>0||items.length>1)newPage(s.title);
+    const key=s.key||inferKey(s.text),lines=songLines(s.text,it.n,flatsFor(key,it.n,s.text));
+    let y=TOP;
+    doc.setDrawColor(ACC[0],ACC[1],ACC[2]);doc.setLineWidth(0.9);doc.line(PW-M-3,TOP-1,PW-M-3,TOP+8);doc.line(PW-M-6,TOP+2,PW-M,TOP+2);
+    doc.setFont('helvetica','bold');doc.setFontSize(20);color(NAVY);
+    const tl=doc.splitTextToSize(PDF_SAFE(s.title),CW-14);
+    doc.text(tl,M,y+6);y+=6+8.5*(tl.length-1)+3;
+    if(s.artist){doc.setFont('helvetica','normal');doc.setFontSize(11);color(MUT);doc.text(PDF_SAFE(s.artist),M,y+3);y+=6}
+    if(o.meta){
+      const parts=[key?'Tom '+keyAfter(key,it.n):'',s.capo?'Capotraste '+s.capo+'ª casa':'',mById[s.moment]?mById[s.moment].label:'',
+        sById[s.season]&&s.season!=='qualquer'?sById[s.season].label:'',s.years.length?'Ano '+s.years.join(', '):'',s.occasion].filter(Boolean);
+      if(parts.length){doc.setFont('helvetica','normal');doc.setFontSize(9.5);color(ACC);
+        const ml=doc.splitTextToSize(PDF_SAFE(parts.join('  ·  ')),CW);doc.text(ml,M,y+3);y+=4.6*ml.length+1}
+    }
+    doc.setDrawColor(LINE[0],LINE[1],LINE[2]);doc.setLineWidth(0.3);doc.line(M,y+2,PW-M,y+2);y+=8;
+    const cols=o.cols,colW=(CW-(cols-1)*GUT)/cols;
+    const maxLen=Math.max(1,...lines.filter(l=>l.t==='chord'||l.t==='lyric').map(l=>l.text.length));
+    let size=o.size;while(size>6.5&&maxLen*size*0.6*PT>colW)size-=0.25;
+    const lh=size*PT*1.38;
+    const blocks=[];let pend=[];
+    for(const l of lines){
+      if(l.t==='blank'){if(pend.length){blocks.push({it:pend,h:pend.reduce((a,x)=>a+x.h,0)});pend=[]}blocks.push({gap:true});continue}
+      if(l.t==='sec'){if(pend.length){blocks.push({it:pend,h:pend.reduce((a,x)=>a+x.h,0)});pend=[]}pend=[{l,h:lh*1.7}];continue}
+      if(l.t==='chord'){if(pend.length&&pend[pend.length-1].l.t!=='sec'){blocks.push({it:pend,h:pend.reduce((a,x)=>a+x.h,0)});pend=[]}pend.push({l,h:lh});continue}
+      pend.push({l,h:lh});blocks.push({it:pend,h:pend.reduce((a,x)=>a+x.h,0)});pend=[];
+    }
+    if(pend.length)blocks.push({it:pend,h:pend.reduce((a,x)=>a+x.h,0)});
+    let pageTop=y,col=0,cy=y;
+    for(const b of blocks){
+      if(b.gap){if(cy>pageTop)cy+=lh*0.55;continue}
+      if(cy+b.h>maxY){if(col+1<cols){col++;cy=pageTop}else{newPage(s.title);col=0;pageTop=TOP;cy=TOP}}
+      const x=M+col*(colW+GUT);
+      for(const e of b.it){
+        const l=e.l;
+        if(l.t==='sec'){
+          if(cy>pageTop)cy+=lh*0.5;
+          doc.setFont('helvetica','bold');doc.setFontSize(size*0.85);color(ACC);
+          doc.text(PDF_SAFE(l.text.toUpperCase()),x,cy+lh*0.72,{charSpace:0.3});cy+=lh*1.2;
+        }else{
+          doc.setFont('courier',l.t==='chord'?'bold':'normal');doc.setFontSize(size);color(l.t==='chord'?RED:NAVY);
+          doc.text(PDF_SAFE(l.text),x,cy+lh*0.74);cy+=lh;
+        }
+      }
+    }
+  });
+  const total=doc.getNumberOfPages();
+  for(let p=1;p<=total;p++){
+    doc.setPage(p);doc.setDrawColor(LINE[0],LINE[1],LINE[2]);doc.setLineWidth(0.3);doc.line(M,PH-14,PW-M,PH-14);
+    doc.setFont('helvetica','normal');doc.setFontSize(8);color(MUT);
+    doc.text('Ministério São Carlo Acutis',M,PH-9.5);
+    doc.text(PDF_SAFE(doc.splitTextToSize(pageTitle[p]||'',70)[0]),PW/2,PH-9.5,{align:'center'});
+    doc.text(p+' / '+total,PW-M,PH-9.5,{align:'right'});
+  }
+  return doc.output('blob');
+}
+function fileName(items){
+  const base=items.length>1?'Repertorio '+new Date().toISOString().slice(0,10):items[0].song.title+(items[0].song.artist?' - '+items[0].song.artist:'');
+  return base.normalize('NFD').replace(/\p{M}/gu,'').replace(/[^A-Za-z0-9 ._-]/g,'').replace(/\s+/g,' ').trim().slice(0,90)+'.pdf';
+}
+function openPdf(items){
+  items=items.filter(i=>i.song);
+  if(!items.length)return;
+  if(!downloads){toast('Baixar PDF não funciona nesta janela. Abra o site pelo Claude.');return}
+  if(!window.jspdf){toast('O gerador de PDF não carregou. Recarregue a página.');return}
+  const o={cols:1,size:10.5,meta:true,celeb:''};
+  const ov=document.getElementById('overlay');
+  const close=()=>{ov.hidden=true;ov.textContent=''};
+  const seg=(opts,get,set)=>{
+    const w=h('div',{class:'seg'});
+    opts.forEach(([v,l])=>w.append(h('button',{type:'button','aria-pressed':String(get()===v),onclick:()=>{set(v);[...w.children].forEach((b,i)=>b.setAttribute('aria-pressed',String(opts[i][0]===v)))}},l)));
+    return w;
+  };
+  const go1=btn('Baixar PDF',{icon:'download',cls:'primary',on:async()=>{
+    go1.disabled=true;
+    try{
+      const blob=buildPdf(items,o);
+      await downloads.save({filename:fileName(items),data:blob});
+      toast('PDF pronto');close();
+    }catch(e){
+      go1.disabled=false;
+      if(e&&e.code==='declined')return;
+      toast(e&&e.code==='host_unavailable'?'Este aplicativo não salva arquivos. Abra o site num navegador.':'Não foi possível gerar o PDF.');
+    }}});
+  const celeb=h('input',{type:'text',id:'pdf-celeb',placeholder:'Ex.: 4º Domingo do Advento · Ano B',oninput:e=>{o.celeb=e.target.value}});
+  const d=h('div',{class:'dialog',role:'dialog','aria-modal':'true','aria-label':'Baixar PDF'},
+    h('h2',null,items.length>1?'PDF do repertório':'PDF da cifra'),
+    h('p',{class:'muted small',style:'margin:0'},items.length>1?items.length+' cifras, cada uma em sua página'+(items.length>1?', com capa na ordem escolhida.':'.'):items[0].song.title+(items[0].n?' (no tom transposto)':'')),
+    h('div',{class:'f'},h('div',{class:'lbl'},'Colunas'),seg([[1,'1 coluna'],[2,'2 colunas']],()=>o.cols,v=>{o.cols=v})),
+    h('div',{class:'f'},h('div',{class:'lbl'},'Tamanho da letra'),seg([[9,'Pequena'],[10.5,'Média'],[12,'Grande']],()=>o.size,v=>{o.size=v})),
+    h('label',{class:'check'},h('input',{type:'checkbox',checked:true,onchange:e=>{o.meta=e.target.checked}}),'Mostrar tom, momento, tempo litúrgico e ano'),
+    items.length>1?h('div',{class:'f'},h('div',{class:'lbl'},'Celebração na capa (opcional)'),celeb):null,
+    h('p',{class:'muted small',style:'margin:12px 0 0'},'Linhas longas diminuem a letra sozinhas para caber na página.'),
+    h('div',{class:'end'},btn('Cancelar',{on:close}),go1));
+  ov.textContent='';ov.append(d);ov.hidden=false;
+  ov.onclick=e=>{if(e.target===ov)close()};
+}
+
+
+/* ---------- Sessão, login e pessoas ---------- */
+let unsubSongs=null,unsubUser=null,unsubPeople=null,installEvt=null;
+const authMsg=e=>({
+  'auth/invalid-credential':'E-mail ou senha incorretos.','auth/wrong-password':'E-mail ou senha incorretos.','auth/user-not-found':'E-mail ou senha incorretos.',
+  'auth/email-already-in-use':'Esse e-mail já tem conta. Use "Entrar".','auth/weak-password':'Use uma senha com pelo menos 6 caracteres.',
+  'auth/invalid-email':'Esse e-mail não parece certo.','auth/too-many-requests':'Muitas tentativas. Espere um pouco e tente de novo.',
+  'auth/network-request-failed':'Sem internet agora. Conecte-se para entrar.','auth/missing-password':'Digite a senha.'}[e&&e.code]||'Não foi possível concluir. Tente de novo.');
+
+function sessionControls(){
+  if(!SESSION.user)return null;
+  const pend=SESSION.people.filter(p=>p.status==='pending').length;
+  return h('div',{class:'tright'},
+    installEvt?btn('Instalar app',{cls:'sm',on:async()=>{installEvt.prompt();await installEvt.userChoice.catch(()=>{});installEvt=null;renderRoute()}}):null,
+    SESSION.isAdmin?h('a',{class:'btn sm',href:'#pessoas'},'Pessoas',pend?h('span',{class:'badge'},String(pend)):null):null,
+    btn('Sair',{cls:'sm',on:()=>signOut(auth)}));
+}
+function stopSession(){
+  if(unsubSongs){unsubSongs();unsubSongs=null}
+  if(unsubUser){unsubUser();unsubUser=null}
+  if(unsubPeople){unsubPeople();unsubPeople=null}
+  S.songs=new Map();S.loaded=false;S.sel=[];S.started=false;SESSION.people=[];
+}
+function shell(...kids){
+  $app.textContent='';S.libMounted=false;
+  $app.append(topbar(),...kids);
+}
+function renderAuth(){
+  let mode='in';
+  const name=h('input',{id:'a-name',type:'text',autocomplete:'name',placeholder:'Seu nome'});
+  const email=h('input',{id:'a-email',type:'email',autocomplete:'email',inputmode:'email',placeholder:'voce@email.com'});
+  const pass=h('input',{id:'a-pass',type:'password',autocomplete:'current-password',placeholder:'Senha'});
+  const msg=h('p',{class:'small',style:'margin:10px 0 0',role:'alert'});
+  const nameF=h('div',{class:'field',hidden:true},h('label',{for:'a-name'},'Nome'),name);
+  const go1=btn('Entrar',{cls:'primary',on:()=>submit()});
+  const forgot=h('button',{type:'button',class:'btn sm',onclick:async()=>{
+    if(!email.value.trim()){msg.style.color='var(--danger)';msg.textContent='Digite seu e-mail e toque de novo.';return}
+    try{await sendPasswordResetEmail(auth,email.value.trim());msg.style.color='var(--muted)';msg.textContent='Enviamos um e-mail para você criar uma nova senha. Olhe também o spam.'}
+    catch(e){msg.style.color='var(--danger)';msg.textContent=authMsg(e)}}},'Esqueci a senha');
+  const seg=h('div',{class:'seg',style:'width:100%'});
+  const setMode=m=>{mode=m;nameF.hidden=m==='in';go1.lastChild.textContent=m==='in'?'Entrar':'Criar conta';forgot.hidden=m!=='in';
+    pass.autocomplete=m==='in'?'current-password':'new-password';msg.textContent='';
+    [...seg.children].forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.m===m)))};
+  [['in','Entrar'],['up','Criar conta']].forEach(([m,l])=>seg.append(h('button',{type:'button','data-m':m,style:'flex:1','aria-pressed':String(m==='in'),onclick:()=>setMode(m)},l)));
+  async function submit(){
+    msg.style.color='var(--danger)';msg.textContent='';
+    const em=email.value.trim(),pw=pass.value;
+    if(!em||!pw){msg.textContent='Preencha e-mail e senha.';return}
+    if(mode==='up'&&!name.value.trim()){msg.textContent='Diga seu nome para a administradora saber quem é.';return}
+    go1.disabled=true;
+    try{
+      if(mode==='in')await signInWithEmailAndPassword(auth,em,pw);
+      else{
+        const c=await createUserWithEmailAndPassword(auth,em,pw);
+        await updateProfile(c.user,{displayName:name.value.trim()}).catch(()=>{});
+        if(isAdminUser(c.user))await sendEmailVerification(c.user).catch(()=>{});
+        await setDoc(doc(fs,'users',c.user.uid),{email:em.toLowerCase(),name:name.value.trim(),status:'pending',createdAt:serverTimestamp()}).catch(()=>{});
+      }
+    }catch(e){msg.textContent=authMsg(e)}
+    go1.disabled=false;
+  }
+  [email,pass,name].forEach(i=>i.addEventListener('keydown',e=>{if(e.key==='Enter')submit()}));
+  shell(h('section',{class:'authcard'},h('h1',{style:'font-size:26px'},'Bem-vinda às cifras'),
+    h('p',{class:'muted small',style:'margin:4px 0 14px'},'Acesso só para o ministério. Quem cria conta nova entra depois que a administradora aprovar.'),
+    seg,h('div',{class:'form',style:'grid-template-columns:1fr;margin:14px 0 10px'},nameF,
+      h('div',{class:'field'},h('label',{for:'a-email'},'E-mail'),email),h('div',{class:'field'},h('label',{for:'a-pass'},'Senha'),pass)),
+    h('div',{class:'tright'},go1,forgot),msg));
+}
+function renderPending(){
+  shell(h('section',{class:'authcard'},h('h1',{style:'font-size:24px'},'Aguardando aprovação'),
+    h('p',{class:'muted',style:'margin:8px 0 14px'},'Sua conta foi criada com o e-mail '+(SESSION.user.email||'')+'. Avise a administradora do ministério para aprovar o seu acesso. Esta tela atualiza sozinha quando ela aprovar.'),
+    btn('Sair',{on:()=>signOut(auth)})));
+}
+function renderVerify(){
+  const msg=h('p',{class:'small muted',style:'margin:10px 0 0'});
+  shell(h('section',{class:'authcard'},h('h1',{style:'font-size:24px'},'Confirme seu e-mail'),
+    h('p',{class:'muted',style:'margin:8px 0 14px'},'Para liberar o modo administradora, confirme o e-mail '+SESSION.user.email+'. Abra a mensagem do Firebase na sua caixa de entrada (veja também o spam) e toque no link. Depois volte aqui.'),
+    h('div',{class:'tright'},
+      btn('Já confirmei',{cls:'primary',on:async()=>{
+        try{await auth.currentUser.reload();await auth.currentUser.getIdToken(true)}catch(e){}
+        handleUser(auth.currentUser)}}),
+      btn('Reenviar e-mail',{on:async()=>{try{await sendEmailVerification(auth.currentUser);msg.textContent='E-mail enviado de novo.'}catch(e){msg.textContent=authMsg(e)}}}),
+      btn('Sair',{on:()=>signOut(auth)})),msg));
+}
+function renderPeople(){
+  $app.append(topbar());
+  if(!SESSION.isAdmin){$app.append(h('div',{class:'empty'},h('h2',null,'Só a administradora'),btn('Voltar',{on:()=>go('biblioteca')})));return}
+  const list=[...SESSION.people].sort((a,b)=>(a.status==='pending'?0:1)-(b.status==='pending'?0:1)||(a.name||a.email).localeCompare(b.name||b.email,'pt-BR'));
+  const row=p=>h('article',{class:'row',style:'grid-template-columns:minmax(0,1fr) auto'},
+    h('div',{style:'min-width:0'},h('h3',{style:'font-size:16px;font-weight:600;overflow-wrap:anywhere'},p.name||'Sem nome'),
+      h('p',{class:'sub muted small',style:'margin:0;overflow-wrap:anywhere'},p.email),
+      h('div',{class:'tags'},h('span',{class:'tag'},p.status==='approved'?'Aprovado':'Pendente'))),
+    h('div',{class:'tgroup'},
+      p.status!=='approved'?btn('Aprovar',{cls:'primary sm',on:()=>updateDoc(doc(fs,'users',p.id),{status:'approved'}).catch(e=>toast(dbMsg(e)))}):null,
+      btn(p.status==='approved'?'Remover acesso':'Recusar',{cls:'sm danger',on:()=>deleteDoc(doc(fs,'users',p.id)).catch(e=>toast(dbMsg(e)))})));
+  const file=h('input',{type:'file',accept:'application/json,.json',hidden:true,onchange:async e=>{
+    const f=e.target.files[0];if(!f)return;
+    try{
+      const arr=JSON.parse(await f.text());let n=0;
+      for(const s of arr){if(!s||!s.title||!s.text)continue;const{id,...rest}=s;await setDoc(doc(fs,'songs',id||newId()),rest);n++}
+      toast(n+' cifras importadas');
+    }catch(err){toast('Arquivo inválido.')}
+    e.target.value='';}});
+  $app.append(
+    h('a',{class:'back',href:'#biblioteca'},ico('back'),'Biblioteca'),
+    h('h1',{style:'font-size:30px'},'Pessoas'),
+    h('p',{class:'muted small',style:'margin:4px 0 14px'},'Quem cria uma conta nova aparece aqui como pendente. Aprove só quem você conhece.'),
+    list.length?h('div',{class:'list'},list.map(row)):h('div',{class:'empty'},h('p',null,'Ninguém pediu acesso ainda.')),
+    h('h2',{style:'font-size:20px;margin:28px 0 6px'},'Cópia de segurança'),
+    h('p',{class:'muted small',style:'margin:0 0 10px'},'Baixe um arquivo com todas as cifras de vez em quando e guarde no celular ou no e-mail. Dá para importar de volta.'),
+    h('div',{class:'tright'},
+      btn('Exportar todas as cifras',{icon:'download',on:async()=>{
+        const arr=[...S.songs.values()].map(s=>({...s}));
+        if(!arr.length){toast('Ainda não há cifras.');return}
+        await downloads.save({filename:'Backup cifras '+new Date().toISOString().slice(0,10)+'.json',data:JSON.stringify(arr,null,1)}).catch(()=>{});}}),
+      btn('Importar backup',{on:()=>file.click()}),file));
+}
+
+/* ---------- Início ---------- */
+function startSongs(){
+  if(S.started)return;
+  S.started=true;S.canWrite=true;S.noDb=false;
+  const timer=setTimeout(()=>{if(!S.loaded){S.slow=true;if(S.libMounted)refreshLibrary();else renderRoute()}},10000);
+  unsubSongs=db.collection('songs').onSnapshot(snap=>{
+    S.songs=new Map(snap.docs.map(d=>[d.id,normSong(d.id,d.data())]));
+    S.loaded=!(snap.empty&&snap.metadata.fromCache);
+    if(S.loaded)clearTimeout(timer);
+    const r=route();
+    if(r.name==='lib'&&S.libMounted)refreshLibrary();
+    else if(r.name!=='edit'||!S.editMounted)renderRoute();
+  },e=>{S.slow=true;S.loaded=false;toast(e&&e.code==='permission-denied'?'Seu acesso ainda não foi liberado.':'Perdi a conexão com a biblioteca.');
+    if(route().name!=='edit'||!S.editMounted)renderRoute()});
+  if(SESSION.isAdmin)unsubPeople=fsOnSnapshot(collection(fs,'users'),s=>{
+    SESSION.people=s.docs.map(d=>({id:d.id,...d.data()}));
+    if(route().name==='people')renderRoute();
+    else if(S.libMounted){const t=document.querySelector('.topbar');if(t)t.replaceWith(topbar(btn('Nova cifra',{icon:'plus',cls:'primary',on:()=>go('nova')})))}
+  },()=>{});
+  renderRoute();
+}
+function handleUser(u){
+  stopSession();
+  if(unsubUser){unsubUser();unsubUser=null}
+  SESSION.user=u||null;SESSION.isAdmin=isAdminUser(u);
+  if(!u){renderAuth();return}
+  if(SESSION.isAdmin){if(!u.emailVerified){renderVerify();return}startSongs();return}
+  unsubUser=fsOnSnapshot(doc(fs,'users',u.uid),snap=>{
+    if(!snap.exists()){
+      if(!snap.metadata.fromCache)setDoc(doc(fs,'users',u.uid),{email:(u.email||'').toLowerCase(),name:u.displayName||'',status:'pending',createdAt:serverTimestamp()}).catch(()=>{});
+      if(!S.started)renderPending();
+      return;
+    }
+    if(snap.data().status==='approved')startSongs();
+    else{if(S.started){if(unsubSongs){unsubSongs();unsubSongs=null}S.started=false;S.songs=new Map();S.loaded=false}renderPending()}
+  },()=>{renderPending()});
+}
+db=fsDb;downloads=fsDownloads;
+$app.append(topbar(),loadingBlock());
+window.addEventListener('hashchange',()=>{if(SESSION.user&&S.started)renderRoute()});
+window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installEvt=e;if(S.libMounted)renderRoute()});
+onAuthStateChanged(auth,handleUser);
+if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+
+</script>
+</body>
+</html>
