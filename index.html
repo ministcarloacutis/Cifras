@@ -220,6 +220,10 @@ textarea.code{background:var(--glass-2)}
 .tag.greet{background:var(--accent);color:var(--on-accent);font-weight:600}
 .today .greetrow{display:flex;gap:8px;align-items:center;margin-bottom:4px}
 .skinsel{min-height:34px;padding:4px 8px;font-size:14px}
+
+.upd{position:fixed;left:50%;transform:translateX(-50%);top:calc(10px + env(safe-area-inset-top,0px));z-index:70;display:flex;gap:8px;align-items:center;max-width:94%;
+  padding:8px 8px 8px 14px;border-radius:14px;background:var(--glass-2);border:1px solid var(--line);box-shadow:inset 0 1px 0 var(--hl),var(--shadow);
+  -webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);font-size:14px}
 </style>
 
 </head>
@@ -1229,7 +1233,22 @@ applySkin();
 window.addEventListener('hashchange',()=>{if(SESSION.user&&S.started)renderRoute()});
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installEvt=e;if(S.libMounted)renderRoute()});
 onAuthStateChanged(auth,handleUser);
-if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+/* Aviso de nova versão: o service worker novo assume o controle e o site oferece recarregar */
+function showUpdate(){
+  if(document.getElementById('upd'))return;
+  document.body.append(h('div',{class:'upd',id:'upd',role:'status'},h('span',null,'Nova versão disponível'),
+    btn('Atualizar',{cls:'primary sm',on:()=>location.reload()}),
+    h('button',{type:'button',class:'btn sm','aria-label':'Dispensar',onclick:()=>document.getElementById('upd').remove()},'Depois')));
+}
+if('serviceWorker' in navigator){
+  const hadController=!!navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadController)showUpdate()});
+  window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').then(reg=>{
+    const check=()=>reg.update().catch(()=>{});
+    document.addEventListener('visibilitychange',()=>{if(!document.hidden)check()});
+    setInterval(check,30*60*1000);
+  }).catch(()=>{}));
+}
 
 </script>
 </body>
