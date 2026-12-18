@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#1F3F8F">
-<meta name="description" content="Cifras do Ministério São Carlo Acutis">
+<meta name="description" content="Cifra Acutis: cifras católicas para a liturgia">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-192.png">
 <script>try{var d=new Date(),m=d.getMonth(),n=d.getDate(),p=localStorage.getItem('cifras-skin')||'auto',s=(p==='natal'||p==='anonovo'||p==='padrao')?p:(m===11&&n<=30?'natal':((m===11&&n===31)||(m===0&&n<=6)?'anonovo':'padrao'));document.documentElement.dataset.skin=s}catch(e){}</script>
-<title>Cifras São Carlo Acutis</title>
+<title>Cifra Acutis</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=JetBrains+Mono:wght@400;600&family=Public+Sans:wght@400;500;600&display=swap">
@@ -224,6 +224,42 @@ textarea.code{background:var(--glass-2)}
 .upd{position:fixed;left:50%;transform:translateX(-50%);top:calc(10px + env(safe-area-inset-top,0px));z-index:70;display:flex;gap:8px;align-items:center;max-width:94%;
   padding:8px 8px 8px 14px;border-radius:14px;background:var(--glass-2);border:1px solid var(--line);box-shadow:inset 0 1px 0 var(--hl),var(--shadow);
   -webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);font-size:14px}
+
+/* ---------- Conta, menu, aparência, sobre ---------- */
+.cifra{font-weight:var(--w-ly,400)}
+.cifra .ch{font-weight:var(--w-ch,600)}
+.acct{position:relative}
+.avbtn{position:relative;display:inline-flex;padding:2px;border-radius:50%;border:1px solid var(--line);background:var(--glass-2);cursor:pointer;box-shadow:inset 0 1px 0 var(--hl)}
+.avbtn:hover{border-color:var(--accent)}
+.avatar{--sz:40px;width:var(--sz);height:var(--sz);border-radius:50%;display:inline-flex;align-items:center;justify-content:center;overflow:hidden;flex:none;
+  background:var(--accent);color:var(--on-accent);font:600 calc(var(--sz) * .38)/1 var(--f-display)}
+.avatar img{width:100%;height:100%;object-fit:cover;display:block}
+.badge.notif{position:absolute;top:-6px;right:-6px;min-width:18px;height:18px;font-size:11px;padding:0 5px}
+.menu{position:absolute;right:0;top:calc(100% + 8px);z-index:60;min-width:248px;max-width:min(320px,calc(100vw - 32px));padding:8px;border-radius:16px;
+  background:var(--glass-2);border:1px solid var(--line);-webkit-backdrop-filter:blur(24px) saturate(160%);backdrop-filter:blur(24px) saturate(160%);
+  box-shadow:inset 0 1px 0 var(--hl),0 18px 40px rgba(0,0,0,.28);display:flex;flex-direction:column;gap:2px}
+.menu[hidden]{display:none}
+.mhead{display:flex;gap:10px;align-items:center;padding:8px 8px 12px;margin-bottom:4px;border-bottom:1px solid var(--line)}
+.mi{all:unset;box-sizing:border-box;cursor:pointer;padding:12px;border-radius:10px;font-size:15px;color:var(--ink)}
+.mi:hover,.mi:focus-visible{background:var(--surface-2)}
+.mi:focus-visible{outline:2px solid var(--accent)}
+.swatches{display:flex;flex-wrap:wrap;gap:10px}
+.swatch{width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:var(--sw,var(--surface-2));color:var(--muted);font:600 13px var(--f-body);cursor:pointer}
+.swatch[aria-pressed="true"]{outline:3px solid var(--accent);outline-offset:2px}
+.dialog .end{flex-wrap:wrap}
+.page-head{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-top:16px}
+.panel{margin-top:14px;padding:18px;border-radius:16px;background:var(--glass-2);border:1px solid var(--line);box-shadow:inset 0 1px 0 var(--hl),var(--shadow);
+  -webkit-backdrop-filter:blur(18px) saturate(150%);backdrop-filter:blur(18px) saturate(150%)}
+.panel h2{font-size:19px}
+.prow{display:flex;gap:18px;align-items:center;flex-wrap:wrap}
+.kv{display:flex;justify-content:space-between;gap:14px;flex-wrap:wrap;padding:10px 0;border-top:1px solid var(--line)}
+.kv:first-of-type{margin-top:8px}
+.kv .lbl{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);align-self:center}
+.dev{margin-top:12px;padding:12px 14px;border-radius:12px;border:1px solid var(--line);background:var(--glass)}
+.dev.mine{border-color:var(--accent)}
+.dev h3{font-size:15px;display:flex;align-items:center;flex-wrap:wrap}
+.dev ol{margin:8px 0 0 20px;display:grid;gap:4px;font-size:14px}
+textarea#cred-edit{border:1px solid var(--line);border-radius:10px;padding:10px;background:var(--glass);color:var(--ink);font:inherit}
 </style>
 
 </head>
@@ -237,7 +273,7 @@ textarea.code{background:var(--glass-2)}
 <script type="module">
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
 import {getAuth,onAuthStateChanged,signInWithEmailAndPassword,createUserWithEmailAndPassword,signOut,sendEmailVerification,
-  sendPasswordResetEmail,updateProfile} from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
+  sendPasswordResetEmail,updateProfile,updatePassword,reauthenticateWithCredential,EmailAuthProvider} from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
 import {initializeFirestore,persistentLocalCache,persistentMultipleTabManager,collection,doc,onSnapshot as fsOnSnapshot,
   setDoc,updateDoc,deleteDoc,serverTimestamp} from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 
@@ -273,7 +309,7 @@ const fsDownloads={save:async({filename,data})=>{
   return{status:'saved'};
 }};
 const isAdminUser=u=>!!u&&(u.email||'').toLowerCase()===ADMIN_EMAIL.toLowerCase();
-const SESSION={user:null,isAdmin:false,people:[]};
+const SESSION={user:null,isAdmin:false,people:[],me:null,about:null};
 
 /* ---------- Dados litúrgicos ---------- */
 const MOMENTS=[
@@ -601,6 +637,8 @@ function route(){
   if(hs.startsWith('editar-'))return{name:'edit',id:hs.slice(7)};
   if(hs==='nova')return{name:'edit',id:''};
   if(hs==='pessoas')return{name:'people'};
+  if(hs==='perfil')return{name:'profile'};
+  if(hs==='sobre')return{name:'about'};
   return{name:'lib'};
 }
 const go=hash=>{location.hash=hash};
@@ -612,6 +650,8 @@ function renderRoute(){
   $app.textContent='';
   if(r.name==='lib')renderLibrary();
   else if(r.name==='song')renderSong(r.id);
+  else if(r.name==='profile')renderProfile();
+  else if(r.name==='about')renderAbout();
   else if(r.name==='people')renderPeople();
   else renderEditor(r.id);
 }
@@ -619,8 +659,8 @@ function topbar(right){
   const logo=h('span',{class:'logo'});
   logo.innerHTML=logoSvg(currentSkin(),38,112);
   return h('header',{class:'topbar'},
-    h('a',{class:'brand',href:'#biblioteca'},logo,h('div',null,h('b',null,'Cifras'),h('span',null,'Ministério São Carlo Acutis'))),
-    h('div',{class:'tright'},right||null,skinPicker(),sessionControls()));
+    h('a',{class:'brand',href:'#biblioteca'},logo,h('div',null,h('b',null,'Cifra Acutis'),h('span',null,'Cifras católicas'))),
+    h('div',{class:'tright'},right||null,sessionControls()));
 }
 function loadingBlock(){
   return h('div',null,h('div',{class:'skel'}),h('div',{class:'skel'}),h('div',{class:'skel'}),
@@ -817,6 +857,7 @@ function renderSong(id){
   drawDel(false);
   actions.append(
     btn('Baixar PDF',{icon:'download',cls:'primary sm',on:()=>openPdf([{song:s,n:S.n}],{lyrics:!!S.lyrics})}),
+    btn('Aparência',{cls:'sm',on:openAppearance}),
     S.canWrite?btn('Editar',{icon:'edit',cls:'sm',on:()=>go('editar-'+id)}):null,
     btn('Copiar',{icon:'copy',cls:'sm',on:()=>copyText((S.lyrics?lyricsOnlyLines:(x=>x))(songLines(s.text,S.n,flatsFor(key,S.n,s.text))).map(l=>l.t==='sec'?'['+l.text+']':l.text).join('\n'))}),
     S.canWrite?btn('Duplicar',{cls:'sm',on:async()=>{
@@ -934,7 +975,7 @@ function buildPdf(items,o){
   const{jsPDF}=window.jspdf;
   const doc=new jsPDF({unit:'mm',format:'a4',compress:true});
   const PW=210,PH=297,M=16,TOP=16,BOT=20,GUT=8,CW=PW-2*M,PT=0.352778,maxY=PH-BOT;
-  const NAVY=[19,32,59],ACC=[31,63,143],RED=[194,31,58],MUT=[96,108,132],LINE=[205,212,226];
+  const NAVY=[19,32,59],ACC=[31,63,143],RED=chordRgb(),MUT=[96,108,132],LINE=[205,212,226];
   const pageTitle={1:items.length>1?'Repertório':items[0].song.title};
   let page=1;
   const newPage=t=>{doc.addPage();page++;pageTitle[page]=t};
@@ -985,7 +1026,7 @@ function buildPdf(items,o){
       while(size>6.5&&maxLen*size*0.6*PT>colW)size-=0.25;
     }
     const lh=size*PT*(lyr?1.5:1.38);
-    if(lyr){doc.setFont('helvetica','normal');doc.setFontSize(size);lines.forEach(l=>{if(l.t==='lyric')l.rows=doc.splitTextToSize(PDF_SAFE(l.text),colW)})}
+    if(lyr){doc.setFont('helvetica',prefs.boldLyrics?'bold':'normal');doc.setFontSize(size);lines.forEach(l=>{if(l.t==='lyric')l.rows=doc.splitTextToSize(PDF_SAFE(l.text),colW)})}
     const hOf=l=>l.t==='sec'?lh*1.7:lh*(l.rows?l.rows.length:1);
     const blocks0=[];let pend=[];
     const flush=()=>{if(pend.length){blocks0.push({it:pend,h:pend.reduce((a,x)=>a+x.h,0)});pend=[]}};
@@ -1010,10 +1051,10 @@ function buildPdf(items,o){
           doc.setFont('helvetica','bold');doc.setFontSize(size*0.85);color(ACC);
           doc.text(PDF_SAFE(l.text.toUpperCase()),x,cy+lh*0.72,{charSpace:0.3});cy+=lh*1.2;
         }else if(lyr){
-          doc.setFont('helvetica','normal');doc.setFontSize(size);color(NAVY);
+          doc.setFont('helvetica',prefs.boldLyrics?'bold':'normal');doc.setFontSize(size);color(NAVY);
           l.rows.forEach((r,i)=>doc.text(r,x,cy+lh*0.74+i*lh));cy+=lh*l.rows.length;
         }else{
-          doc.setFont('courier',l.t==='chord'?'bold':'normal');doc.setFontSize(size);color(l.t==='chord'?RED:NAVY);
+          doc.setFont('courier',(l.t==='chord'?prefs.boldChords:prefs.boldLyrics)?'bold':'normal');doc.setFontSize(size);color(l.t==='chord'?RED:NAVY);
           doc.text(PDF_SAFE(l.text),x,cy+lh*0.74);cy+=lh;
         }
       }
@@ -1023,7 +1064,7 @@ function buildPdf(items,o){
   for(let p=1;p<=total;p++){
     doc.setPage(p);doc.setDrawColor(LINE[0],LINE[1],LINE[2]);doc.setLineWidth(0.3);doc.line(M,PH-14,PW-M,PH-14);
     doc.setFont('helvetica','normal');doc.setFontSize(8);color(MUT);
-    doc.text('Ministério São Carlo Acutis',M,PH-9.5);
+    doc.text('Cifra Acutis',M,PH-9.5);
     doc.text(PDF_SAFE(doc.splitTextToSize(pageTitle[p]||'',70)[0]),PW/2,PH-9.5,{align:'center'});
     doc.text(p+' / '+total,PW-M,PH-9.5,{align:'right'});
   }
@@ -1057,6 +1098,7 @@ function openPdf(items,preset){
       if(e&&e.code==='declined')return;
       toast(e&&e.code==='host_unavailable'?'Este aplicativo não salva arquivos. Abra o site num navegador.':'Não foi possível gerar o PDF.');
     }}});
+  const shareBtn=canSharePdf()?btn('Compartilhar PDF',{on:async()=>{shareBtn.disabled=true;try{await sharePdf(buildPdf(items,o),fileName(items),items[0].song.title)}catch(e){toast('Não foi possível gerar o PDF.')}shareBtn.disabled=false}}):null;
   const celeb=h('input',{type:'text',id:'pdf-celeb',placeholder:'Ex.: 4º Domingo do Advento · Ano B',oninput:e=>{o.celeb=e.target.value}});
   const d=h('div',{class:'dialog',role:'dialog','aria-modal':'true','aria-label':'Baixar PDF'},
     h('h2',null,items.length>1?'PDF do repertório':'PDF da cifra'),
@@ -1067,32 +1109,255 @@ function openPdf(items,preset){
     h('label',{class:'check'},h('input',{type:'checkbox',checked:true,onchange:e=>{o.meta=e.target.checked}}),'Mostrar momento, tempo litúrgico, ano e tom (tom só com cifra)'),
     items.length>1?h('div',{class:'f'},h('div',{class:'lbl'},'Celebração na capa (opcional)'),celeb):null,
     h('p',{class:'muted small',style:'margin:12px 0 0'},'Com cifra, linhas longas diminuem a letra para caber. Só com a letra, o texto quebra de linha sozinho.'),
-    h('div',{class:'end'},btn('Cancelar',{on:close}),go1));
+    shareBtn?h('p',{class:'muted small',style:'margin:8px 0 0'},'Compartilhar PDF abre a lista de apps do celular. Escolha o WhatsApp e depois a pessoa ou o grupo.'):null,
+    h('div',{class:'end'},btn('Cancelar',{on:close}),shareBtn,go1));
   ov.textContent='';ov.append(d);ov.hidden=false;
   ov.onclick=e=>{if(e.target===ov)close()};
 }
 
 
+/* ---------- Aparência (cada pessoa escolhe a sua) ---------- */
+const PALETTE=[
+  {id:'',label:'Padrão do tema'},
+  {id:'vermelho',label:'Vermelho',l:'#C21F3A',d:'#FF7A8E'},{id:'azul',label:'Azul',l:'#1F5FD0',d:'#8FB4FF'},
+  {id:'verde',label:'Verde',l:'#1D7A4D',d:'#6FD3A0'},{id:'roxo',label:'Roxo',l:'#7B3FC0',d:'#C9A0FF'},
+  {id:'laranja',label:'Laranja',l:'#C25A00',d:'#FFB066'},{id:'preto',label:'Preto ou branco',l:'#13203B',d:'#F2F5FC'}
+];
+let prefs={chord:'',boldChords:true,boldLyrics:false};
+try{Object.assign(prefs,JSON.parse(localStorage.getItem('cifras-prefs')||'{}'))}catch(e){}
+const savePrefs=()=>{try{localStorage.setItem('cifras-prefs',JSON.stringify(prefs))}catch(e){}};
+const darkNow=()=>matchMedia('(prefers-color-scheme: dark)').matches;
+const hexRgb=hx=>[1,3,5].map(i=>parseInt(hx.slice(i,i+2),16));
+function chordRgb(){const p=PALETTE.find(x=>x.id===prefs.chord);return p&&p.l?hexRgb(p.l):[194,31,58]}
+function applyPrefs(){
+  const r=document.documentElement.style,p=PALETTE.find(x=>x.id===prefs.chord);
+  if(p&&p.l)r.setProperty('--chord',darkNow()?p.d:p.l);else r.removeProperty('--chord');
+  r.setProperty('--w-ch',prefs.boldChords?'600':'400');
+  r.setProperty('--w-ly',prefs.boldLyrics?'600':'400');
+}
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',applyPrefs);
+
+function openAppearance(){
+  const ov=document.getElementById('overlay');
+  const close=()=>{ov.hidden=true;ov.textContent=''};
+  const sample=h('div',{class:'cifra',style:'--fs:15px;margin-top:6px'});
+  drawSheet(sample,[{t:'sec',text:'Refrão'},{t:'chord',text:'G          D'},{t:'lyric',text:'Senhor, eu venho a Ti'}]);
+  const sw=h('div',{class:'swatches'});
+  const drawSw=()=>{
+    sw.textContent='';
+    PALETTE.forEach(p=>sw.append(h('button',{type:'button',class:'swatch','aria-pressed':String(prefs.chord===p.id),'aria-label':p.label,title:p.label,
+      style:p.l?'--sw:'+p.l:'',onclick:()=>{prefs.chord=p.id;savePrefs();applyPrefs();drawSw()}},p.l?'':'Aa')));
+  };
+  drawSw();
+  const tog=(label,key)=>h('label',{class:'check'},h('input',{type:'checkbox',checked:!!prefs[key],onchange:e=>{prefs[key]=e.target.checked;savePrefs();applyPrefs()}}),label);
+  const d=h('div',{class:'dialog',role:'dialog','aria-modal':'true','aria-label':'Aparência'},
+    h('h2',null,'Aparência'),
+    h('p',{class:'muted small',style:'margin:0'},'Vale só para você, neste aparelho. Também muda as cores e o negrito do PDF que você baixar.'),
+    h('div',{class:'f'},h('div',{class:'lbl'},'Cor dos acordes'),sw),
+    h('div',{class:'f'},tog('Acordes em negrito','boldChords'),tog('Letra em negrito','boldLyrics')),
+    h('div',{class:'f'},h('div',{class:'lbl'},'Tema do site'),skinPicker()),
+    h('div',{class:'f'},h('div',{class:'lbl'},'Prévia'),h('div',{class:'paper',style:'margin:0;padding:12px'},sample)),
+    h('div',{class:'end'},
+      btn('Restaurar padrão',{on:()=>{prefs={chord:'',boldChords:true,boldLyrics:false};savePrefs();applyPrefs();close();openAppearance()}}),
+      btn('Concluir',{cls:'primary',on:close})));
+  ov.textContent='';ov.append(d);ov.hidden=false;
+  ov.onclick=e=>{if(e.target===ov)close()};
+}
+
+/* ---------- Foto, nome e menu da conta ---------- */
+const nameOf=()=>{const u=SESSION.user;return(SESSION.me&&SESSION.me.name)||(u&&u.displayName)||((u&&u.email)||'').split('@')[0]};
+const initialsOf=n=>(n||'').trim().split(/\s+/).slice(0,2).map(x=>x[0]||'').join('').toUpperCase()||'?';
+function avatarEl(size){
+  const photo=SESSION.me&&SESSION.me.photo;
+  const d=h('span',{class:'avatar',style:'--sz:'+size+'px'});
+  if(photo)d.append(h('img',{src:photo,alt:''}));else d.textContent=initialsOf(nameOf());
+  return d;
+}
+function refreshAvatar(){
+  const old=document.querySelector('.topbar .acct');if(!old)return;
+  const t=sessionControls();if(!t)return;
+  const fresh=t.querySelector('.acct');if(fresh)old.replaceWith(fresh);
+}
+function sessionControls(){
+  if(!SESSION.user)return null;
+  const ok=!!S.started;
+  const pend=SESSION.isAdmin?SESSION.people.filter(p=>p.status==='pending').length:0;
+  const menu=h('div',{class:'menu',role:'menu',hidden:true});
+  const trigger=h('button',{type:'button',class:'avbtn','aria-label':'Minha conta','aria-haspopup':'menu','aria-expanded':'false',
+    onclick:e=>{e.stopPropagation();const open=menu.hidden;document.querySelectorAll('.menu').forEach(m=>{m.hidden=true});menu.hidden=!open;trigger.setAttribute('aria-expanded',String(open))}},
+    avatarEl(40),pend?h('span',{class:'badge notif'},String(pend)):null);
+  const item=(label,fn)=>h('button',{type:'button',class:'mi',role:'menuitem',onclick:()=>{menu.hidden=true;fn()}},label);
+  menu.append(
+    h('div',{class:'mhead'},avatarEl(44),h('div',{style:'min-width:0'},h('b',{style:'display:block;overflow-wrap:anywhere'},nameOf()),
+      h('span',{class:'muted small',style:'display:block;overflow-wrap:anywhere'},SESSION.user.email||''))),
+    ok?item('Meu perfil',()=>go('perfil')):null,
+    item('Aparência',openAppearance),
+    ok?item('Sobre o app',()=>go('sobre')):null,
+    ok&&SESSION.isAdmin?item('Pessoas'+(pend?' ('+pend+')':''),()=>go('pessoas')):null,
+    item('Sair',()=>signOut(auth)));
+  return h('div',{class:'tright'},
+    installEvt?btn('Instalar app',{cls:'sm',on:async()=>{installEvt.prompt();await installEvt.userChoice.catch(()=>{});installEvt=null;renderRoute()}}):null,
+    h('div',{class:'acct'},trigger,menu));
+}
+document.addEventListener('click',e=>{document.querySelectorAll('.menu').forEach(m=>{if(!m.parentNode.contains(e.target))m.hidden=true})});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')document.querySelectorAll('.menu').forEach(m=>{m.hidden=true})});
+
+/* ---------- Perfil, Sobre o app, WhatsApp ---------- */
+const APP_VERSION='2.0';
+const DEFAULT_CREDITS='Ideia e criação: Jéssica.\nEm homenagem a São Carlo Acutis.';
+const fmtDate=s=>{const d=s?new Date(s):null;return d&&!isNaN(d)?d.toLocaleDateString('pt-BR',{day:'2-digit',month:'long',year:'numeric'}):'—'};
+
+function photoFromFile(file){
+  return new Promise((ok,bad)=>{
+    const url=URL.createObjectURL(file),img=new Image();
+    img.onload=()=>{
+      const n=192,c=document.createElement('canvas');c.width=c.height=n;
+      const s=Math.min(img.width,img.height),sx=(img.width-s)/2,sy=(img.height-s)/2;
+      const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,n,n);g.drawImage(img,sx,sy,s,s,0,0,n,n);
+      URL.revokeObjectURL(url);ok(c.toDataURL('image/jpeg',0.82));
+    };
+    img.onerror=()=>{URL.revokeObjectURL(url);bad(new Error('img'))};
+    img.src=url;
+  });
+}
+async function saveProfile(patch){
+  const u=auth.currentUser,ref=doc(fs,'users',u.uid);
+  if(SESSION.isAdmin)await setDoc(ref,{email:(u.email||'').toLowerCase(),status:'approved',...patch},{merge:true});
+  else await updateDoc(ref,patch);
+  SESSION.me={...(SESSION.me||{}),...patch};
+  refreshAvatar();
+}
+function row2(label,value){
+  return h('div',{class:'kv'},h('span',{class:'lbl'},label),h('span',{style:'overflow-wrap:anywhere'},value));
+}
+function renderProfile(){
+  const u=SESSION.user,m=SESSION.me||{};
+  const back=btn('Voltar',{on:()=>go('biblioteca')});
+  const pic=h('div',{class:'pbig'},avatarEl(96));
+  const fileIn=h('input',{type:'file',accept:'image/*',hidden:true,id:'p-file',onchange:async e=>{
+    const f=e.target.files&&e.target.files[0];e.target.value='';if(!f)return;
+    try{const data=await photoFromFile(f);await saveProfile({photo:data});toast('Foto atualizada');renderProfile()}
+    catch(err){toast('Não foi possível usar essa foto. Tente outra.')}
+  }});
+  const nameIn=h('input',{id:'p-name',type:'text',maxlength:'60',autocomplete:'name',value:m.name||u.displayName||'',placeholder:'Seu nome'});
+  const nameBtn=btn('Salvar nome',{cls:'primary',on:async()=>{
+    const v=nameIn.value.trim().slice(0,60);if(!v){toast('Digite um nome.');return}
+    nameBtn.disabled=true;
+    try{await updateProfile(auth.currentUser,{displayName:v}).catch(()=>{});await saveProfile({name:v});toast('Nome salvo');renderProfile()}
+    catch(err){nameBtn.disabled=false;toast('Não foi possível salvar. Confira a internet.')}
+  }});
+  const statusTxt=SESSION.isAdmin?'Administradora':'Participante do ministério';
+  // senha
+  const cur=h('input',{id:'p-cur',type:'password',autocomplete:'current-password'});
+  const nw=h('input',{id:'p-new',type:'password',autocomplete:'new-password'});
+  const pmsg=h('p',{class:'muted small',role:'status',style:'min-height:1.2em;margin:8px 0 0'});
+  const pwBtn=btn('Trocar senha',{on:async()=>{
+    pmsg.textContent='';
+    if(!cur.value||nw.value.length<6){pmsg.textContent='Digite a senha atual e uma nova com pelo menos 6 caracteres.';return}
+    pwBtn.disabled=true;
+    try{
+      await reauthenticateWithCredential(auth.currentUser,EmailAuthProvider.credential(u.email,cur.value));
+      await updatePassword(auth.currentUser,nw.value);
+      cur.value='';nw.value='';pmsg.textContent='Senha trocada.';toast('Senha trocada');
+    }catch(err){pmsg.textContent=authMsg(err)}
+    pwBtn.disabled=false;
+  }});
+  const resetBtn=btn('Esqueci a senha: enviar e-mail',{on:async()=>{
+    try{await sendPasswordResetEmail(auth,u.email);pmsg.textContent='Enviamos um link para '+u.email+'. Veja também o spam.'}
+    catch(err){pmsg.textContent=authMsg(err)}
+  }});
+  shell(
+    h('div',{class:'page-head'},back,h('h1',{style:'font-size:26px'},'Meu perfil')),
+    h('section',{class:'panel'},
+      h('div',{class:'prow'},pic,h('div',{class:'tright',style:'flex-direction:column;align-items:flex-start'},
+        btn('Trocar foto',{cls:'primary',on:()=>fileIn.click()}),
+        m.photo?btn('Remover foto',{cls:'sm',on:async()=>{try{await saveProfile({photo:''});toast('Foto removida');renderProfile()}catch(e){toast('Não foi possível remover.')}}}):null,fileIn)),
+      h('div',{class:'field',style:'margin-top:16px'},h('label',{for:'p-name'},'Nome'),nameIn),
+      h('div',{class:'end',style:'justify-content:flex-start;margin-top:10px'},nameBtn)),
+    h('section',{class:'panel'},h('h2',null,'Seus dados'),
+      row2('E-mail',u.email||'—'),row2('Tipo de conta',statusTxt),
+      row2('Conta criada em',fmtDate(u.metadata&&u.metadata.creationTime)),
+      row2('Último acesso',fmtDate(u.metadata&&u.metadata.lastSignInTime))),
+    h('section',{class:'panel'},h('h2',null,'Senha'),
+      h('div',{class:'form',style:'grid-template-columns:1fr;margin-top:8px'},
+        h('div',{class:'field'},h('label',{for:'p-cur'},'Senha atual'),cur),
+        h('div',{class:'field'},h('label',{for:'p-new'},'Nova senha'),nw)),
+      h('div',{class:'tright',style:'margin-top:10px'},pwBtn,resetBtn),pmsg),
+    h('section',{class:'panel'},h('h2',null,'Preferências'),
+      h('p',{class:'muted small',style:'margin:4px 0 10px'},'Cor dos acordes, negrito e tema do site.'),
+      btn('Abrir aparência',{on:openAppearance})));
+}
+
+function deviceKey(){
+  const ua=navigator.userAgent||'';
+  if(/iPhone|iPad|iPod/.test(ua)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1))return'ios';
+  if(/Android/.test(ua))return'android';
+  return'pc';
+}
+function renderAbout(){
+  const dev=deviceKey();
+  const credits=(SESSION.about!=null&&SESSION.about!=='')?SESSION.about:DEFAULT_CREDITS;
+  const dv=(k,title,steps)=>h('div',{class:'dev'+(dev===k?' mine':'')},
+    h('h3',null,title,dev===k?h('span',{class:'tag',style:'margin-left:8px'},'Seu aparelho'):null),
+    h('ol',null,...steps.map(s=>h('li',null,s))));
+  const secs=[
+    h('div',{class:'page-head'},btn('Voltar',{on:()=>go('biblioteca')}),h('h1',{style:'font-size:26px'},'Sobre o app')),
+    h('section',{class:'panel about'},
+      h('span',{class:'logo',style:'display:inline-block'}),
+      h('h2',{style:'font-size:28px;margin-top:6px'},'Cifra Acutis'),
+      h('p',{class:'muted',style:'margin:2px 0 10px'},'Versão '+APP_VERSION+' · cifras católicas'),
+      h('p',null,'Crie, transponha e organize cifras e letras para a liturgia, e baixe em PDF para o ministério de música.'),
+      h('p',{style:'margin-top:10px'},h('b',null,'Funciona em todos os aparelhos: '),'computador, tablet, celular Android e iPhone ou iPad. Abra o mesmo endereço em qualquer um deles e entre com a sua conta.')),
+    h('section',{class:'panel'},h('h2',null,'Créditos'),
+      h('div',{id:'credits',style:'white-space:pre-line;margin-top:6px'},credits)),
+    h('section',{class:'panel'},h('h2',null,'Instalar na tela inicial'),
+      h('p',{class:'muted small',style:'margin:4px 0 10px'},'Instalado, o app abre sem a barra do navegador e as cifras abertas antes funcionam sem internet.'),
+      installEvt?btn('Instalar agora',{cls:'primary',on:async()=>{installEvt.prompt();await installEvt.userChoice.catch(()=>{});installEvt=null;renderAbout()}}):null,
+      dv('android','Android (Chrome)',['Abra o site no Chrome.','Toque nos três pontinhos do canto superior.','Toque em "Instalar app" ou "Adicionar à tela inicial".']),
+      dv('ios','iPhone e iPad (Safari)',['Abra o site no Safari. Em outros navegadores o iPhone não instala.','Toque no botão Compartilhar (quadrado com seta para cima).','Toque em "Adicionar à Tela de Início" e depois em "Adicionar".']),
+      dv('pc','Computador (Chrome ou Edge)',['Abra o site no Chrome ou no Edge.','Clique no ícone de instalar, no fim da barra de endereço.','Confirme em "Instalar".']))
+  ];
+  if(SESSION.isAdmin){
+    const ta=h('textarea',{id:'cred-edit',rows:'4',maxlength:'600',style:'width:100%'},credits);
+    secs.push(h('section',{class:'panel'},h('h2',null,'Editar créditos (só administradora)'),
+      h('p',{class:'muted small',style:'margin:4px 0 8px'},'Todos que usam o app veem esse texto.'),ta,
+      h('div',{class:'end',style:'justify-content:flex-start;margin-top:10px'},
+        btn('Salvar créditos',{cls:'primary',on:async()=>{
+          try{await setDoc(doc(fs,'config','about'),{credits:ta.value.slice(0,600)},{merge:true});toast('Créditos salvos')}
+          catch(e){toast('Não foi possível salvar. Publique as regras novas do Firestore.')}}}))));
+  }
+  shell(...secs);
+  const lg=document.querySelector('.about .logo');if(lg)lg.innerHTML=logoSvg(currentSkin(),64,112);
+}
+
+/* Compartilhar o PDF (abre a lista de apps do aparelho, onde está o WhatsApp) */
+function canSharePdf(){
+  try{return!!(navigator.canShare&&navigator.share&&navigator.canShare({files:[new File(['x'],'a.pdf',{type:'application/pdf'})]}))}catch(e){return false}
+}
+async function sharePdf(blob,name,title){
+  const file=new File([blob],name,{type:'application/pdf'});
+  try{await navigator.share({files:[file],title:title||name})}
+  catch(e){
+    if(e&&e.name==='AbortError')return;
+    toast('Não consegui abrir o compartilhamento. Baixe o PDF e envie pelo WhatsApp.');
+  }
+}
+
 /* ---------- Sessão, login e pessoas ---------- */
-let unsubSongs=null,unsubUser=null,unsubPeople=null,installEvt=null;
+let unsubSongs=null,unsubUser=null,unsubPeople=null,unsubCfg=null,unsubMe=null,installEvt=null;
 const authMsg=e=>({
   'auth/invalid-credential':'E-mail ou senha incorretos.','auth/wrong-password':'E-mail ou senha incorretos.','auth/user-not-found':'E-mail ou senha incorretos.',
   'auth/email-already-in-use':'Esse e-mail já tem conta. Use "Entrar".','auth/weak-password':'Use uma senha com pelo menos 6 caracteres.',
   'auth/invalid-email':'Esse e-mail não parece certo.','auth/too-many-requests':'Muitas tentativas. Espere um pouco e tente de novo.',
   'auth/network-request-failed':'Sem internet agora. Conecte-se para entrar.','auth/missing-password':'Digite a senha.'}[e&&e.code]||'Não foi possível concluir. Tente de novo.');
 
-function sessionControls(){
-  if(!SESSION.user)return null;
-  const pend=SESSION.people.filter(p=>p.status==='pending').length;
-  return h('div',{class:'tright'},
-    installEvt?btn('Instalar app',{cls:'sm',on:async()=>{installEvt.prompt();await installEvt.userChoice.catch(()=>{});installEvt=null;renderRoute()}}):null,
-    SESSION.isAdmin?h('a',{class:'btn sm',href:'#pessoas'},'Pessoas',pend?h('span',{class:'badge'},String(pend)):null):null,
-    btn('Sair',{cls:'sm',on:()=>signOut(auth)}));
-}
 function stopSession(){
   if(unsubSongs){unsubSongs();unsubSongs=null}
   if(unsubUser){unsubUser();unsubUser=null}
   if(unsubPeople){unsubPeople();unsubPeople=null}
+  if(unsubCfg){unsubCfg();unsubCfg=null}
+  if(unsubMe){unsubMe();unsubMe=null}
+  SESSION.me=null;SESSION.about=null;
   S.songs=new Map();S.loaded=false;S.sel=[];S.started=false;SESSION.people=[];
 }
 function shell(...kids){
@@ -1134,7 +1399,7 @@ function renderAuth(){
     go1.disabled=false;
   }
   [email,pass,name].forEach(i=>i.addEventListener('keydown',e=>{if(e.key==='Enter')submit()}));
-  shell(h('section',{class:'authcard'},h('h1',{style:'font-size:26px'},'Bem-vinda às cifras'),
+  shell(h('section',{class:'authcard'},h('h1',{style:'font-size:26px'},'Bem-vindo ao Cifra Acutis'),
     h('p',{class:'muted small',style:'margin:4px 0 14px'},'Acesso só para o ministério. Quem cria conta nova entra depois que a administradora aprovar.'),
     seg,h('div',{class:'form',style:'grid-template-columns:1fr;margin:14px 0 10px'},nameF,
       h('div',{class:'field'},h('label',{for:'a-email'},'E-mail'),email),h('div',{class:'field'},h('label',{for:'a-pass'},'Senha'),pass)),
@@ -1159,7 +1424,7 @@ function renderVerify(){
 function renderPeople(){
   $app.append(topbar());
   if(!SESSION.isAdmin){$app.append(h('div',{class:'empty'},h('h2',null,'Só a administradora'),btn('Voltar',{on:()=>go('biblioteca')})));return}
-  const list=[...SESSION.people].sort((a,b)=>(a.status==='pending'?0:1)-(b.status==='pending'?0:1)||(a.name||a.email).localeCompare(b.name||b.email,'pt-BR'));
+  const list=SESSION.people.filter(p=>p.id!==SESSION.user.uid).sort((a,b)=>(a.status==='pending'?0:1)-(b.status==='pending'?0:1)||(a.name||a.email).localeCompare(b.name||b.email,'pt-BR'));
   const row=p=>h('article',{class:'row',style:'grid-template-columns:minmax(0,1fr) auto'},
     h('div',{style:'min-width:0'},h('h3',{style:'font-size:16px;font-weight:600;overflow-wrap:anywhere'},p.name||'Sem nome'),
       h('p',{class:'sub muted small',style:'margin:0;overflow-wrap:anywhere'},p.email),
@@ -1204,6 +1469,8 @@ function startSongs(){
     else if(r.name!=='edit'||!S.editMounted)renderRoute();
   },e=>{S.slow=true;S.loaded=false;toast(e&&e.code==='permission-denied'?'Seu acesso ainda não foi liberado.':'Perdi a conexão com a biblioteca.');
     if(route().name!=='edit'||!S.editMounted)renderRoute()});
+  unsubCfg=fsOnSnapshot(doc(fs,'config','about'),s=>{SESSION.about=s.exists()?(s.data().credits||''):null;if(route().name==='about'&&!document.activeElement.matches('textarea'))renderRoute()},()=>{});
+  if(SESSION.isAdmin)unsubMe=fsOnSnapshot(doc(fs,'users',SESSION.user.uid),s=>{SESSION.me=s.exists()?s.data():null;refreshAvatar()},()=>{});
   if(SESSION.isAdmin)unsubPeople=fsOnSnapshot(collection(fs,'users'),s=>{
     SESSION.people=s.docs.map(d=>({id:d.id,...d.data()}));
     if(route().name==='people')renderRoute();
@@ -1223,13 +1490,14 @@ function handleUser(u){
       if(!S.started)renderPending();
       return;
     }
+    SESSION.me=snap.data();refreshAvatar();
     if(snap.data().status==='approved')startSongs();
     else{if(S.started){if(unsubSongs){unsubSongs();unsubSongs=null}S.started=false;S.songs=new Map();S.loaded=false}renderPending()}
   },()=>{renderPending()});
 }
 db=fsDb;downloads=fsDownloads;
 $app.append(topbar(),loadingBlock());
-applySkin();
+applySkin();applyPrefs();
 window.addEventListener('hashchange',()=>{if(SESSION.user&&S.started)renderRoute()});
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installEvt=e;if(S.libMounted)renderRoute()});
 onAuthStateChanged(auth,handleUser);
