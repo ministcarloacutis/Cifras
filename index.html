@@ -261,6 +261,21 @@ textarea.code{background:var(--glass-2)}
 .dev h3{font-size:15px;display:flex;align-items:center;flex-wrap:wrap}
 .dev ol{margin:8px 0 0 20px;display:grid;gap:4px;font-size:14px}
 textarea#cred-edit{border:1px solid var(--line);border-radius:10px;padding:10px;background:var(--glass);color:var(--ink);font:inherit}
+
+/* ---------- Tela do PDF: prévia e opções ---------- */
+.pdfdlg{max-width:520px}
+.checks{display:flex;flex-wrap:wrap;gap:4px 18px}
+.check.sm{margin-top:6px;font-size:14px}
+.check.sm input{width:18px;height:18px}
+.swatches.sm{gap:8px}
+.swatches.sm .swatch{width:34px;height:34px;font-size:11px}
+.prow2{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:6px}
+.pvstick{position:sticky;top:-20px;z-index:4;margin:12px -20px 0;padding:8px 20px 10px;background:var(--glass-2);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);border-bottom:1px solid var(--line)}
+.pvbox{max-height:34vh;overflow:auto;padding:10px;border-radius:12px;border:1px solid var(--line);background:rgba(120,130,150,.28);-webkit-overflow-scrolling:touch}
+.pvbox .pvpage{display:block;width:100%;height:auto;margin:0 auto 10px;border-radius:2px;box-shadow:0 4px 14px rgba(0,0,0,.28)}
+.pvbox.big .pvpage{width:230%;max-width:none}
+.dialog .end.stick{position:sticky;bottom:-20px;margin:16px -20px -20px;padding:12px 20px;border-top:1px solid var(--line);background:var(--glass-2);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px)}
+.cifra .ln.note,.ln.note{font-style:italic;color:var(--muted)}
 </style>
 
 </head>
@@ -681,6 +696,7 @@ function drawSheet(el,lines){
     if(l.t==='blank')el.append(h('div',{class:'ln'},' '));
     else if(l.t==='sec')el.append(h('div',{class:'sec'},l.text));
     else if(l.t==='lyric')el.append(h('div',{class:'ln'},l.text));
+    else if(l.t==='note')el.append(h('div',{class:'ln note'},l.text));
     else{
       const d=h('div',{class:'ln'});
       for(const p of l.text.match(/\S+|\s+/g)||[])d.append(/\S/.test(p)?h('span',{class:'ch'},p):document.createTextNode(p));
@@ -963,20 +979,25 @@ function renderEditor(id){
 /* ---------- PDF ---------- */
 const PDF_SAFE=s=>String(s==null?'':s).replace(/[^\u0000-ÿ‘’“”–—•…]/g,'?');
 function lyricsOnlyLines(lines){
-  const out=[];let sec=null;
+  const hasSec=lines.some(l=>l.t==='sec');
+  const out=[];let sec=null,fresh=true,n=0;
+  const gap=()=>{if(out.length&&out[out.length-1].t!=='blank')out.push({t:'blank',text:''})};
+  const flushSec=()=>{if(sec){gap();out.push(sec);out.push({t:'note',text:'(instrumental)'});sec=null}};
   for(const l of lines){
     if(l.t==='chord')continue;
-    if(l.t==='sec'){sec=l;continue}
-    if(l.t==='blank'){sec=null;if(out.length&&out[out.length-1].t!=='blank')out.push(l);continue}
-    if(sec){if(out.length&&out[out.length-1].t!=='blank')out.push({t:'blank',text:''});out.push(sec);sec=null}
+    if(l.t==='sec'){flushSec();sec=l;fresh=false;continue}
+    if(l.t==='blank'){flushSec();if(out.length&&out[out.length-1].t!=='blank')out.push(l);fresh=true;continue}
+    if(sec){gap();out.push(sec);sec=null}
+    else if(fresh&&!hasSec){gap();out.push({t:'sec',text:'Parte '+(++n)})}
+    fresh=false;
     out.push(l);
   }
+  flushSec();
   while(out.length&&out[out.length-1].t==='blank')out.pop();
   return out;
 }
-function buildPdf(items,o){
-  const{jsPDF}=window.jspdf;
-  const doc=new jsPDF({unit:'mm',format:'a4',compress:true});
+function buildPdf(items,o,mock){
+  const doc=mock||new (window.jspdf.jsPDF)({unit:'mm',format:'a4',compress:true});
   const PW=210,PH=297,M=16,TOP=16,BOT=20,GUT=8,CW=PW-2*M,PT=0.352778,maxY=PH-BOT;
   const NAVY=[19,32,59],ACC=[31,63,143],RED=chordRgb(),MUT=[96,108,132],LINE=[205,212,226];
   const pageTitle={1:items.length>1?'Repertório':items[0].song.title};
@@ -1043,9 +1064,14 @@ function buildPdf(items,o){
     flush();
     const blocks=lyr?blocks0.flatMap(b=>b.gap||b.h<=maxY-TOP-5?[b]:b.it.map(e=>({it:[e],h:e.h}))):blocks0;
     let pageTop=y,col=0,cy=y;
+    const secX=b=>b.it&&b.it[0].l.t==='sec'?lh*0.5:0;
+    let left=blocks.reduce((a,b)=>a+(b.gap?lh*0.55:b.h+secX(b)),0),tgt=maxY;
+    const setTgt=()=>{tgt=cols>1&&left/cols<maxY-pageTop?pageTop+left/cols+lh*0.6:maxY};
+    setTgt();
     for(const b of blocks){
-      if(b.gap){if(cy>pageTop)cy+=lh*0.55;continue}
-      if(cy+b.h>maxY){if(col+1<cols){col++;cy=pageTop}else{newPage(s.title);col=0;pageTop=TOP;cy=TOP}}
+      if(b.gap){if(cy>pageTop)cy+=lh*0.55;left-=lh*0.55;continue}
+      if(cy+b.h>maxY||(col+1<cols&&cy>pageTop&&cy+b.h>tgt)){if(col+1<cols){col++;cy=pageTop}else{newPage(s.title);col=0;pageTop=TOP;cy=TOP;setTgt()}}
+      left-=b.h+secX(b);
       const x=M+col*(colW+GUT);
       for(const e of b.it){
         const l=e.l;
@@ -1053,6 +1079,8 @@ function buildPdf(items,o){
           if(cy>pageTop)cy+=lh*0.5;
           doc.setFont('helvetica','bold');doc.setFontSize(size*0.85);color(ACC);
           doc.text(PDF_SAFE(l.text.toUpperCase()),x,cy+lh*0.72,{charSpace:0.3});cy+=lh*1.2;
+        }else if(l.t==='note'){
+          doc.setFont('helvetica','italic');doc.setFontSize(size*0.85);color(MUT);doc.text(PDF_SAFE(l.text),x,cy+lh*0.74);cy+=lh;
         }else if(lyr){
           doc.setFont('helvetica',prefs.boldLyrics?'bold':'normal');doc.setFontSize(size);color(NAVY);
           l.rows.forEach((r,i)=>doc.text(r,x,cy+lh*0.74+i*lh));cy+=lh*l.rows.length;
@@ -1071,51 +1099,11 @@ function buildPdf(items,o){
     doc.text(PDF_SAFE(doc.splitTextToSize(pageTitle[p]||'',70)[0]),PW/2,PH-9.5,{align:'center'});
     doc.text(p+' / '+total,PW-M,PH-9.5,{align:'right'});
   }
-  return doc.output('blob');
+  return mock?mock.output():doc.output('blob');
 }
 function fileName(items){
   const base=items.length>1?'Repertorio '+new Date().toISOString().slice(0,10):items[0].song.title+(items[0].song.artist?' - '+items[0].song.artist:'');
   return base.normalize('NFD').replace(/\p{M}/gu,'').replace(/[^A-Za-z0-9 ._-]/g,'').replace(/\s+/g,' ').trim().slice(0,90)+'.pdf';
-}
-function openPdf(items,preset){
-  items=items.filter(i=>i.song);
-  if(!items.length)return;
-  if(!downloads){toast('Baixar PDF não funciona nesta janela. Abra o site pelo Claude.');return}
-  if(!window.jspdf){toast('O gerador de PDF não carregou. Recarregue a página.');return}
-  const o={cols:1,size:10.5,meta:true,celeb:'',lyrics:!!(preset&&preset.lyrics)};
-  const ov=document.getElementById('overlay');
-  const close=()=>{ov.hidden=true;ov.textContent=''};
-  const seg=(opts,get,set)=>{
-    const w=h('div',{class:'seg'});
-    opts.forEach(([v,l])=>w.append(h('button',{type:'button','aria-pressed':String(get()===v),onclick:()=>{set(v);[...w.children].forEach((b,i)=>b.setAttribute('aria-pressed',String(opts[i][0]===v)))}},l)));
-    return w;
-  };
-  const go1=btn('Baixar PDF',{icon:'download',cls:'primary',on:async()=>{
-    go1.disabled=true;
-    try{
-      const blob=buildPdf(items,o);
-      await downloads.save({filename:fileName(items),data:blob});
-      toast('PDF pronto');close();
-    }catch(e){
-      go1.disabled=false;
-      if(e&&e.code==='declined')return;
-      toast(e&&e.code==='host_unavailable'?'Este aplicativo não salva arquivos. Abra o site num navegador.':'Não foi possível gerar o PDF.');
-    }}});
-  const shareBtn=canSharePdf()?btn('Compartilhar PDF',{on:async()=>{shareBtn.disabled=true;try{await sharePdf(buildPdf(items,o),fileName(items),items[0].song.title)}catch(e){toast('Não foi possível gerar o PDF.')}shareBtn.disabled=false}}):null;
-  const celeb=h('input',{type:'text',id:'pdf-celeb',placeholder:'Ex.: 4º Domingo do Advento · Ano B',oninput:e=>{o.celeb=e.target.value}});
-  const d=h('div',{class:'dialog',role:'dialog','aria-modal':'true','aria-label':'Baixar PDF'},
-    h('h2',null,items.length>1?'PDF do repertório':'PDF da cifra'),
-    h('p',{class:'muted small',style:'margin:0'},items.length>1?items.length+' cifras, cada uma em sua página'+(items.length>1?', com capa na ordem escolhida.':'.'):items[0].song.title+(items[0].n?' (no tom transposto)':'')),
-    h('div',{class:'f'},h('div',{class:'lbl'},'Conteúdo'),seg([[false,'Letra e cifra'],[true,'Só a letra']],()=>o.lyrics,v=>{o.lyrics=v})),
-    h('div',{class:'f'},h('div',{class:'lbl'},'Colunas'),seg([[1,'1 coluna'],[2,'2 colunas']],()=>o.cols,v=>{o.cols=v})),
-    h('div',{class:'f'},h('div',{class:'lbl'},'Tamanho da letra'),seg([[9,'Pequena'],[10.5,'Média'],[12,'Grande']],()=>o.size,v=>{o.size=v})),
-    h('label',{class:'check'},h('input',{type:'checkbox',checked:true,onchange:e=>{o.meta=e.target.checked}}),'Mostrar momento, tempo litúrgico, ano e tom (tom só com cifra)'),
-    items.length>1?h('div',{class:'f'},h('div',{class:'lbl'},'Celebração na capa (opcional)'),celeb):null,
-    h('p',{class:'muted small',style:'margin:12px 0 0'},'Com cifra, linhas longas diminuem a letra para caber. Só com a letra, o texto quebra de linha sozinho.'),
-    shareBtn?h('p',{class:'muted small',style:'margin:8px 0 0'},'Compartilhar PDF abre a lista de apps do celular. Escolha o WhatsApp e depois a pessoa ou o grupo.'):null,
-    h('div',{class:'end'},btn('Cancelar',{on:close}),shareBtn,go1));
-  ov.textContent='';ov.append(d);ov.hidden=false;
-  ov.onclick=e=>{if(e.target===ov)close()};
 }
 
 
@@ -1381,6 +1369,139 @@ function renderPsalm(){
       h('div',{class:'tright'},
         btn('Ver cantos do tempo',{cls:'primary',on:()=>{S.f.season=sea;S.f.year=yr;S.f.moment='';go('biblioteca');renderRoute()}}),
         btn('Ver salmos cadastrados',{on:()=>{S.f.season='';S.f.year='';S.f.moment='salmo';go('biblioteca');renderRoute()}}))));
+}
+
+/* ---------- Prévia do PDF (desenha o mesmo layout num canvas) ---------- */
+const PV_MM=0.352778;
+class PreviewDoc{
+  constructor(m){this.m=m;this.pages=[[]];this.cur=0;this.f='helvetica';this.st='normal';this.fs=10;this.tc=[0,0,0];this.dc=[0,0,0];this.lw=0.2;
+    this.cv=m?null:document.createElement('canvas').getContext('2d')}
+  setFont(n,s){this.f=n;this.st=s||'normal';if(this.m)this.m.setFont(n,s||'normal')}
+  setFontSize(s){this.fs=s;if(this.m)this.m.setFontSize(s)}
+  setTextColor(r,g,b){this.tc=[r,g,b]}
+  setDrawColor(r,g,b){this.dc=[r,g,b]}
+  setLineWidth(w){this.lw=w}
+  line(x1,y1,x2,y2){this.pages[this.cur].push({k:'l',x1,y1,x2,y2,c:this.dc,w:this.lw})}
+  addPage(){this.pages.push([]);this.cur=this.pages.length-1}
+  getNumberOfPages(){return this.pages.length}
+  setPage(p){this.cur=p-1}
+  width(s){
+    if(this.m)return this.m.getTextWidth(s);
+    if(this.f==='courier')return s.length*0.6*this.fs*PV_MM;
+    const c=this.cv;c.font=(this.st==='bold'?'bold ':'')+'100px '+PV_SANS;return c.measureText(s).width/100*this.fs*PV_MM;
+  }
+  splitTextToSize(t,w){
+    if(this.m)return this.m.splitTextToSize(t,w);
+    const out=[];
+    String(t).split('\n').forEach(par=>{let cur='';par.split(' ').forEach(wd=>{const tr=cur?cur+' '+wd:wd;if(cur&&this.width(tr)>w){out.push(cur);cur=wd}else cur=tr});out.push(cur)});
+    return out;
+  }
+  text(t,x,y,o){
+    const arr=Array.isArray(t)?t:[String(t)];
+    arr.forEach((s,i)=>this.pages[this.cur].push({k:'t',s:String(s),x,y:y+i*this.fs*PV_MM*1.15,f:this.f,st:this.st,fs:this.fs,c:this.tc,al:o&&o.align,cs:o&&o.charSpace,w:this.width(String(s))}));
+  }
+  output(){return this.pages}
+}
+const PV_SANS='Helvetica,Arial,"Liberation Sans",Roboto,sans-serif';
+const PV_MONO='"Courier New",Courier,"Liberation Mono","Roboto Mono",monospace';
+function drawPreview(host,pages){
+  host.textContent='';
+  const S=4,MAXP=8;
+  pages.slice(0,MAXP).forEach(ops=>{
+    const cv=document.createElement('canvas');cv.width=210*S;cv.height=297*S;cv.className='pvpage';
+    const g=cv.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,cv.width,cv.height);
+    for(const p of ops){
+      if(p.k==='l'){g.strokeStyle='rgb('+p.c.join(',')+')';g.lineWidth=p.w*S;g.beginPath();g.moveTo(p.x1*S,p.y1*S);g.lineTo(p.x2*S,p.y2*S);g.stroke();continue}
+      g.fillStyle='rgb('+p.c.join(',')+')';g.textBaseline='alphabetic';g.textAlign='left';
+      const px=p.fs*PV_MM*S,w=(p.f==='courier'?p.s.length*0.6*p.fs*PV_MM:p.w)+(p.cs&&p.f!=='courier'?p.cs*p.s.length:0);
+      let x=p.x;if(p.al==='right')x-=w;else if(p.al==='center')x-=w/2;
+      const sty=(p.st==='bold'?'bold ':p.st==='italic'?'italic ':'');
+      if(p.f==='courier'){
+        g.font=sty+px+'px '+PV_MONO;
+        for(let i=0;i<p.s.length;i++)g.fillText(p.s[i],(x+i*0.6*p.fs*PV_MM)*S,p.y*S);
+      }else{
+        g.font=sty+px+'px '+PV_SANS;
+        if('letterSpacing' in g)g.letterSpacing=((p.cs||0)*S)+'px';
+        g.fillText(p.s,x*S,p.y*S);
+        if('letterSpacing' in g)g.letterSpacing='0px';
+      }
+    }
+    host.append(cv);
+  });
+  if(pages.length>MAXP)host.append(h('p',{class:'muted small',style:'text-align:center;margin:6px 0'},'Prévia das primeiras '+MAXP+' páginas. O PDF terá todas ('+pages.length+').'));
+}
+
+/* ---------- Tela do PDF, com prévia e opções de aparência ---------- */
+function openPdf(items,preset){
+  items=items.filter(i=>i.song);
+  if(!items.length)return;
+  const o={cols:1,size:10.5,meta:true,celeb:'',lyrics:!!(preset&&preset.lyrics)};
+  const ov=document.getElementById('overlay');
+  const close=()=>{clearTimeout(tm);ov.hidden=true;ov.textContent=''};
+  const pv=h('div',{class:'pvbox'});
+  let tm=0,big=false;
+  const note=h('span',{class:'muted small',style:'flex:1;min-width:0'});
+  const render=()=>{
+    try{
+      const real=window.jspdf?new window.jspdf.jsPDF({unit:'mm',format:'a4'}):null;
+      const pages=buildPdf(items,o,new PreviewDoc(real));
+      drawPreview(pv,pages);
+      note.textContent=pages.length+(pages.length===1?' página':' páginas')+(window.jspdf?'':' · gerador de PDF carregando');
+    }catch(e){pv.textContent='';pv.append(h('p',{class:'muted small',style:'padding:12px'},'Não foi possível montar a prévia, mas o PDF pode ser baixado.'));console.error(e)}
+  };
+  const later=()=>{clearTimeout(tm);tm=setTimeout(render,90)};
+  const seg=(opts,get,set)=>{
+    const w=h('div',{class:'seg'});
+    opts.forEach(([v,l])=>w.append(h('button',{type:'button','aria-pressed':String(get()===v),onclick:()=>{set(v);[...w.children].forEach((b,i)=>b.setAttribute('aria-pressed',String(opts[i][0]===v)));sync();later()}},l)));
+    return w;
+  };
+  // aparência compacta
+  const sw=h('div',{class:'swatches sm'});
+  const drawSw=()=>{
+    sw.textContent='';
+    PALETTE.forEach(p=>sw.append(h('button',{type:'button',class:'swatch','aria-pressed':String(prefs.chord===p.id),'aria-label':'Cor dos acordes: '+p.label,title:p.label,
+      style:p.l?'--sw:'+p.l:'',onclick:()=>{prefs.chord=p.id;savePrefs();applyPrefs();drawSw();later()}},p.l?'':'Aa')));
+  };
+  drawSw();
+  const tog=(label,key)=>h('label',{class:'check sm'},h('input',{type:'checkbox',checked:!!prefs[key],onchange:e=>{prefs[key]=e.target.checked;savePrefs();applyPrefs();later()}}),label);
+  const chordOpts=h('div',{class:'f'},h('div',{class:'lbl'},'Cor dos acordes'),sw);
+  const chordBold=tog('Acordes em negrito','boldChords');
+  const sync=()=>{chordOpts.hidden=o.lyrics;chordBold.hidden=o.lyrics};
+  const go1=btn('Baixar PDF',{icon:'download',cls:'primary',on:async()=>{
+    if(!window.jspdf){toast('O gerador de PDF não carregou. Conecte à internet e recarregue a página.');return}
+    go1.disabled=true;
+    try{
+      const blob=buildPdf(items,o);
+      await downloads.save({filename:fileName(items),data:blob});
+      toast('PDF pronto');close();
+    }catch(e){
+      go1.disabled=false;
+      if(e&&e.code==='declined')return;
+      toast('Não foi possível gerar o PDF.');
+    }}});
+  const shareBtn=canSharePdf()?btn('Compartilhar PDF',{on:async()=>{
+    if(!window.jspdf){toast('O gerador de PDF não carregou. Conecte à internet e recarregue a página.');return}
+    shareBtn.disabled=true;
+    try{await sharePdf(buildPdf(items,o),fileName(items),items[0].song.title)}catch(e){toast('Não foi possível gerar o PDF.')}
+    shareBtn.disabled=false}}):null;
+  const zoomBtn=btn('Ampliar prévia',{cls:'sm',on:()=>{big=!big;pv.classList.toggle('big',big);zoomBtn.lastChild.textContent=big?'Ajustar à tela':'Ampliar prévia'}});
+  const celeb=h('input',{type:'text',id:'pdf-celeb',placeholder:'Ex.: 4º Domingo do Advento · Ano B',oninput:e=>{o.celeb=e.target.value;later()}});
+  const d=h('div',{class:'dialog pdfdlg',role:'dialog','aria-modal':'true','aria-label':'Baixar PDF'},
+    h('h2',null,items.length>1?'PDF do repertório':'PDF da cifra'),
+    h('p',{class:'muted small',style:'margin:0'},items.length>1?items.length+' cifras, cada uma em sua página, com capa na ordem escolhida.':items[0].song.title+(items[0].n?' (no tom transposto)':'')),
+    h('div',{class:'pvstick'},h('div',{class:'prow2'},h('div',{class:'lbl',style:'margin:0'},'Prévia'),note,zoomBtn),pv),
+    h('div',{class:'f'},h('div',{class:'lbl'},'Conteúdo'),seg([[false,'Letra e cifra'],[true,'Só a letra']],()=>o.lyrics,v=>{o.lyrics=v})),
+    h('div',{class:'f'},h('div',{class:'lbl'},'Colunas'),seg([[1,'1 coluna'],[2,'2 colunas']],()=>o.cols,v=>{o.cols=v})),
+    h('div',{class:'f'},h('div',{class:'lbl'},'Tamanho da letra'),seg([[9,'Pequena'],[10.5,'Média'],[12,'Grande']],()=>o.size,v=>{o.size=v})),
+    chordOpts,
+    h('div',{class:'f'},h('div',{class:'lbl'},'Negrito'),h('div',{class:'checks'},chordBold,tog('Letra em negrito','boldLyrics'))),
+    h('label',{class:'check sm'},h('input',{type:'checkbox',checked:true,onchange:e=>{o.meta=e.target.checked;later()}}),'Mostrar momento, tempo litúrgico, ano e tom'),
+    items.length>1?h('div',{class:'f'},h('div',{class:'lbl'},'Celebração na capa (opcional)'),celeb):null,
+    shareBtn?h('p',{class:'muted small',style:'margin:8px 0 0'},'Compartilhar PDF abre a lista de apps do celular. Escolha o WhatsApp e depois a pessoa ou o grupo.'):null,
+    h('div',{class:'end stick'},btn('Cancelar',{on:close}),shareBtn,go1));
+  ov.textContent='';ov.append(d);ov.hidden=false;
+  ov.onclick=e=>{if(e.target===ov)close()};
+  sync();render();
 }
 
 /* ---------- Sessão, login e pessoas ---------- */
