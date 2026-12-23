@@ -1,4 +1,4 @@
-const CACHE='cifras-v7';
+const CACHE='cifras-v9';
 const SHELL=['./','index.html','manifest.webmanifest','icon-192.png','icon-512.png'];
 const EXTERNAL=['www.gstatic.com','fonts.googleapis.com','fonts.gstatic.com','cdnjs.cloudflare.com'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(SHELL)).then(()=>self.skipWaiting()))});

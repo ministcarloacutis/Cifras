@@ -276,6 +276,10 @@ textarea#cred-edit{border:1px solid var(--line);border-radius:10px;padding:10px;
 .pvbox.big .pvpage{width:230%;max-width:none}
 .dialog .end.stick{position:sticky;bottom:-20px;margin:16px -20px -20px;padding:12px 20px;border-top:1px solid var(--line);background:var(--glass-2);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px)}
 .cifra .ln.note,.ln.note{font-style:italic;color:var(--muted)}
+
+.implist{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:6px;max-height:34vh;overflow:auto}
+.implist li{display:flex;gap:8px;align-items:baseline;font-size:14px;flex-wrap:wrap}
+.imst{width:18px;text-align:center;font-weight:700;flex:none}
 </style>
 
 </head>
@@ -762,7 +766,7 @@ function refreshLibrary(){
   if(!S.songs.size){
     mount.append(h('div',{class:'empty'},h('h2',null,'Nenhuma cifra ainda'),
       h('p',null,'Crie a primeira cifra do ministério ou cole uma cifra copiada de outro site. Os acordes vão em cima da letra.'),
-      S.canWrite?btn('Nova cifra',{icon:'plus',cls:'primary',on:()=>go('nova')}):null));
+      S.canWrite?h('div',{class:'tright',style:'justify-content:center'},btn('Nova cifra',{icon:'plus',cls:'primary',on:()=>go('nova')}),btn('Importar arquivos',{on:openImport})):null));
     drawBar();return;
   }
   const{exact,gen}=visible();
@@ -818,7 +822,7 @@ function renderLibrary(){
     h('input',{type:'search',id:'q',placeholder:'Buscar por título, autor ou celebração','aria-label':'Buscar',value:S.f.q,
       oninput:e=>{S.f.q=e.target.value;refreshLibrary()}}));
   $app.append(
-    topbar(S.canWrite&&!S.noDb?btn('Nova cifra',{icon:'plus',cls:'primary',on:()=>go('nova')}):null),
+    topbar(S.canWrite&&!S.noDb?h('div',{class:'tright'},btn('Importar arquivos',{on:openImport}),btn('Nova cifra',{icon:'plus',cls:'primary',on:()=>go('nova')})):null),
     strip,search,
     chipRow('Momento da missa',MOMENTS,'moment',false),
     chipRow('Tempo litúrgico',SEASONS,'season',true),
@@ -1522,6 +1526,136 @@ function openPdf(items,preset){
   ov.textContent='';ov.append(d);ov.hidden=false;
   ov.onclick=e=>{if(e.target===ov)close()};
   sync();render();
+}
+
+/* ---------- Importar vários arquivos de uma vez ---------- */
+const IMPORT_OK=/\.(txt|text|md|cho|crd|pro|chordpro|docx)$/i;
+async function decodeText(buf){
+  try{return new TextDecoder('utf-8',{fatal:true}).decode(buf)}
+  catch(e){return new TextDecoder('windows-1252').decode(buf)}
+}
+async function inflateRaw(bytes){
+  const stream=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+  return new Uint8Array(await new Response(stream).arrayBuffer());
+}
+function docxText(xml){
+  const d=new DOMParser().parseFromString(xml,'application/xml');
+  const out=[];
+  for(const para of d.getElementsByTagName('w:p')){
+    let s='';
+    const walk=n=>{for(const c of n.childNodes){
+      if(c.nodeType!==1)continue;
+      const t=c.nodeName;
+      if(t==='w:t')s+=c.textContent;
+      else if(t==='w:tab')s+='    ';
+      else if(t==='w:br'||t==='w:cr')s+='\n';
+      else if(t!=='w:pPr')walk(c);
+    }};
+    walk(para);out.push(s);
+  }
+  return out.join('\n');
+}
+async function readDocx(buf){
+  const dv=new DataView(buf),u8=new Uint8Array(buf);
+  let e=-1;
+  for(let i=buf.byteLength-22;i>=Math.max(0,buf.byteLength-66000);i--){if(dv.getUint32(i,true)===0x06054b50){e=i;break}}
+  if(e<0)throw new Error('zip');
+  const n=dv.getUint16(e+10,true);let p=dv.getUint32(e+16,true);
+  for(let k=0;k<n;k++){
+    if(dv.getUint32(p,true)!==0x02014b50)break;
+    const method=dv.getUint16(p+10,true),csize=dv.getUint32(p+20,true),nl=dv.getUint16(p+28,true),el=dv.getUint16(p+30,true),cl=dv.getUint16(p+32,true),off=dv.getUint32(p+42,true);
+    const name=new TextDecoder().decode(u8.subarray(p+46,p+46+nl));
+    if(name==='word/document.xml'){
+      const start=off+30+dv.getUint16(off+26,true)+dv.getUint16(off+28,true);
+      const raw=u8.subarray(start,start+csize);
+      return docxText(new TextDecoder().decode(method===0?raw:await inflateRaw(raw)));
+    }
+    p+=46+nl+el+cl;
+  }
+  throw new Error('docx');
+}
+async function fileToText(f){
+  const buf=await f.arrayBuffer();
+  if(/\.docx$/i.test(f.name)){
+    if(typeof DecompressionStream==='undefined')throw new Error('Este navegador não abre .docx. Salve como .txt.');
+    return readDocx(buf);
+  }
+  return decodeText(buf);
+}
+const titleFromName=n=>n.replace(/\.[^.]+$/,'').replace(/[_]+/g,' ').replace(/\s*\(\d+\)\s*$/,'').replace(/\s+/g,' ').trim()||'Sem título';
+const SMALLW=new Set(['de','da','do','das','dos','e','a','o','as','os','ao','em','no','na','nos','nas','com','por','para','pra','que','um','uma']);
+function niceTitle(t){
+  const lower=t===t.toLowerCase(),upper=t===t.toUpperCase()&&/[A-ZÀ-Ý]/.test(t);
+  if(!lower&&!upper)return t;
+  return t.toLowerCase().split(' ').map((w,i)=>i&&SMALLW.has(w)?w:w.charAt(0).toUpperCase()+w.slice(1)).join(' ');
+}
+/* tira do texto as linhas de cabeçalho (Tom, Capotraste) e as passa para os campos da cifra */
+function tidyImport(raw){
+  let key='',capo=0;
+  const keep=[];
+  const lines=raw.split('\n');
+  for(let i=0;i<lines.length;i++){
+    const l=lines[i];
+    if(i<12){
+      let m=/^\s*(?:tom|key)\s*[:\-]?\s*([A-G][#b]?m?)\s*$/i.exec(l);
+      if(m&&!key){const p=parseKey(m[1].charAt(0).toUpperCase()+m[1].slice(1).replace(/M$/,'m'));if(p){key=canonKey(p.s,p.minor);continue}}
+      m=/^\s*capo(?:traste)?\s*(?:na|:|-)?\s*(\d{1,2})\s*[ªa°º]?\s*(?:casa)?\s*$/i.exec(l);
+      if(m&&!capo){capo=Math.min(11,Number(m[1]));continue}
+    }
+    keep.push(l);
+  }
+  let text=keep.join('\n').replace(/\n{3,}/g,'\n\n').replace(/^\s*\n/,'').replace(/\s+$/,'');
+  return{key,capo,text};
+}
+const normTitle=t=>t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,' ').trim();
+
+function openImport(){
+  if(!S.canWrite){toast('Você não tem permissão para criar cifras.');return}
+  const ov=document.getElementById('overlay');
+  let busy=false;
+  const close=()=>{if(busy)return;ov.hidden=true;ov.textContent=''};
+  const mom=h('select',{id:'im-mom'},h('option',{value:''},'Não definido'),MOMENTS.map(m=>h('option',{value:m.id},m.label)));
+  const sea=h('select',{id:'im-sea'},h('option',{value:''},'Não definido'),SEASONS.map(s=>h('option',{value:s.id},s.label)));
+  const list=h('ul',{class:'implist'}),sum=h('p',{class:'muted small',role:'status',style:'margin:8px 0 0'});
+  const input=h('input',{type:'file',id:'im-file',multiple:true,hidden:true,accept:'.txt,.text,.md,.cho,.crd,.pro,.chordpro,.docx,text/plain',onchange:async e=>{
+    const files=[...e.target.files].slice(0,100);e.target.value='';
+    if(!files.length)return;
+    busy=true;pick.disabled=true;closeB.disabled=true;list.textContent='';
+    const have=new Set([...S.songs.values()].map(s=>normTitle(s.title)));
+    let ok=0,dup=0,bad=0;
+    for(let i=0;i<files.length;i++){
+      const f=files[i],li=h('li',null,h('span',{class:'imst'},'…'),h('span',{style:'min-width:0;overflow-wrap:anywhere'},f.name));
+      list.append(li);const st=li.firstChild;
+      sum.textContent='Importando '+(i+1)+' de '+files.length+'…';
+      try{
+        if(!IMPORT_OK.test(f.name))throw new Error(/\.pdf$/i.test(f.name)?'PDF não é aceito. Copie o texto e cole em Nova cifra.':'Formato não aceito.');
+        if(f.size>400000)throw new Error('Arquivo grande demais.');
+        const tidy=tidyImport(cleanLines(await fileToText(f)).join('\n'));const text=tidy.text;
+        if(!text.trim())throw new Error('Arquivo vazio.');
+        const title=niceTitle(titleFromName(f.name));
+        if(have.has(normTitle(title))){dup++;st.textContent='•';li.append(h('small',{class:'muted'},' já existe na biblioteca, pulada'));continue}
+        const now=new Date().toISOString();
+        await db.collection('songs').doc(newId()).set({title,artist:'',key:tidy.key||inferKey(text)||'',capo:tidy.capo,moment:mom.value,season:sea.value,years:[],occasion:'',text,createdAt:now,updatedAt:now});
+        have.add(normTitle(title));ok++;st.textContent='✓';
+      }catch(err){bad++;st.textContent='✕';li.append(h('small',{style:'color:var(--danger)'},' '+(err&&err.message&&err.message.length<90?err.message:'não foi possível importar')))}
+    }
+    busy=false;pick.disabled=false;closeB.disabled=false;
+    sum.textContent=ok+(ok===1?' cifra importada':' cifras importadas')+(dup?' · '+dup+' já existiam':'')+(bad?' · '+bad+' com problema':'');
+    if(ok)toast(ok+(ok===1?' cifra importada':' cifras importadas'));
+  }});
+  const pick=btn('Escolher arquivos',{cls:'primary',on:()=>input.click()});
+  const closeB=btn('Concluir',{on:close});
+  const d=h('div',{class:'dialog',role:'dialog','aria-modal':'true','aria-label':'Importar cifras'},
+    h('h2',null,'Importar cifras de arquivos'),
+    h('p',{class:'muted small',style:'margin:0'},'Escolha vários arquivos de uma vez. Cada um vira uma cifra e já entra na biblioteca. O título é o nome do arquivo.'),
+    h('p',{class:'muted small',style:'margin:0'},'Aceita .txt e .docx (Word). Para PDF, copie o texto e cole em Nova cifra.'),
+    h('div',{class:'f'},h('label',{class:'lbl',for:'im-mom'},'Momento da missa para todas (opcional)'),mom),
+    h('div',{class:'f'},h('label',{class:'lbl',for:'im-sea'},'Tempo litúrgico para todas (opcional)'),sea),
+    h('div',{class:'end',style:'justify-content:flex-start'},pick,input),
+    list,sum,
+    h('div',{class:'end'},closeB));
+  ov.textContent='';ov.append(d);ov.hidden=false;
+  ov.onclick=e=>{if(e.target===ov)close()};
 }
 
 /* ---------- Sessão, login e pessoas ---------- */
