@@ -1529,7 +1529,7 @@ function openPdf(items,preset){
 }
 
 /* ---------- Importar vários arquivos de uma vez ---------- */
-const IMPORT_OK=/\.(txt|text|md|cho|crd|pro|chordpro|docx)$/i;
+const IMPORT_OK=/\.(txt|text|md|cho|crd|pro|chordpro|docx|pdf)$/i;
 async function decodeText(buf){
   try{return new TextDecoder('utf-8',{fatal:true}).decode(buf)}
   catch(e){return new TextDecoder('windows-1252').decode(buf)}
@@ -1574,15 +1574,93 @@ async function readDocx(buf){
   }
   throw new Error('docx');
 }
+/* PDF: lê o texto com o pdf.js (carregado só quando precisa) e refaz as linhas, com os acordes no lugar */
+const PDFJS_BASE='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
+let pdfjsP=null;
+function loadPdfJs(){
+  if(window.pdfjsLib&&window.pdfjsLib.GlobalWorkerOptions.workerSrc)return Promise.resolve(window.pdfjsLib);
+  return pdfjsP||(pdfjsP=new Promise((ok,bad)=>{
+    const fail=m=>{pdfjsP=null;bad(new Error(m))};
+    const s=document.createElement('script');s.src=PDFJS_BASE+'pdf.min.js';
+    s.onload=async()=>{
+      try{
+        const t=await (await fetch(PDFJS_BASE+'pdf.worker.min.js')).text();
+        window.pdfjsLib.GlobalWorkerOptions.workerSrc=URL.createObjectURL(new Blob([t],{type:'text/javascript'}));
+        ok(window.pdfjsLib);
+      }catch(e){fail('Não foi possível carregar o leitor de PDF. Confira a internet.')}
+    };
+    s.onerror=()=>fail('Sem internet para carregar o leitor de PDF.');
+    document.head.append(s);
+  }));
+}
+function itemsToLines(items){
+  const it=items.filter(i=>typeof i.str==='string'&&i.str!=='').map(i=>({s:i.str,x:i.transform[4],y:i.transform[5],w:i.width,h:i.height||10}));
+  if(!it.length)return[];
+  const cws=it.filter(i=>i.s.trim().length>=2&&i.w>0).map(i=>i.w/i.s.length).sort((a,b)=>a-b);
+  const cw=cws.length?cws[cws.length>>1]:5;
+  const minX=Math.min(...it.map(i=>i.x));
+  it.sort((a,b)=>b.y-a.y||a.x-b.x);
+  const rows=[];
+  for(const i of it){
+    const r=rows[rows.length-1];
+    if(r&&Math.abs(r.y-i.y)<Math.max(2,i.h*0.45))r.items.push(i);else rows.push({y:i.y,items:[i]});
+  }
+  const gaps=[];for(let k=1;k<rows.length;k++)gaps.push(rows[k-1].y-rows[k].y);
+  gaps.sort((a,b)=>a-b);
+  const base=gaps.length?gaps[gaps.length>>1]:12;
+  const out=[];
+  rows.forEach((r,k)=>{
+    if(k&&rows[k-1].y-r.y>base*1.6)out.push('');
+    r.items.sort((a,b)=>a.x-b.x);
+    let line='',end=null;
+    for(const i of r.items){
+      if(end===null)line=' '.repeat(Math.max(0,Math.round((i.x-minX)/cw)));
+      else{
+        const g=(i.x-end)/cw;let n=Math.round(g);if(n<=0&&g>0.3)n=1;
+        line+=' '.repeat(Math.max(0,n));
+      }
+      line+=i.s;end=i.x+i.w;
+    }
+    out.push(line.replace(/\s+$/,''));
+  });
+  return out;
+}
+async function pdfToText(buf){
+  const lib=await loadPdfJs();
+  const pdf=await lib.getDocument({data:new Uint8Array(buf)}).promise;
+  const out=[];
+  for(let p=1;p<=Math.min(pdf.numPages,12);p++){
+    const tc=await (await pdf.getPage(p)).getTextContent();
+    out.push(...itemsToLines(tc.items));out.push('');
+  }
+  const txt=out.join('\n');
+  if(!txt.trim())throw new Error('Este PDF não tem texto (é uma imagem). Não dá para ler.');
+  return txt;
+}
+const JUNK=/cifraclub|cifras\.com\.br|letras\.mus\.br|^\s*https?:\/\/|^\s*\d+\s*(\/|de)\s*\d+\s*$/i;
+/* se as primeiras linhas forem o título e o autor (e baterem com o nome do arquivo), usa como título e autor */
+function headerFromText(text,fileTitle){
+  const L=text.split('\n').filter(l=>!JUNK.test(l));
+  let i=0;while(i<L.length&&!L[i].trim())i++;
+  const slug=normTitle(fileTitle);let title='',artist='';
+  const plain=l=>l&&l.trim()&&l.trim().length<=60&&classify(l).t==='lyric';
+  if(plain(L[i])&&slug&&slug.startsWith(normTitle(L[i]))&&normTitle(L[i]).length>=3){
+    title=L[i].trim();i++;
+    let j=i;while(j<L.length&&!L[j].trim())j++;
+    if(plain(L[j])&&slug.includes(normTitle(L[j]))&&normTitle(L[j]).length>=3){artist=L[j].trim();i=j+1}
+  }
+  return{title,artist,text:L.slice(i).join('\n')};
+}
 async function fileToText(f){
   const buf=await f.arrayBuffer();
+  if(/\.pdf$/i.test(f.name))return pdfToText(buf);
   if(/\.docx$/i.test(f.name)){
     if(typeof DecompressionStream==='undefined')throw new Error('Este navegador não abre .docx. Salve como .txt.');
     return readDocx(buf);
   }
   return decodeText(buf);
 }
-const titleFromName=n=>n.replace(/\.[^.]+$/,'').replace(/[_]+/g,' ').replace(/\s*\(\d+\)\s*$/,'').replace(/\s+/g,' ').trim()||'Sem título';
+const titleFromName=n=>n.replace(/\.[^.]+$/,'').replace(/\s*\(\d+\)\s*$/,'').replace(/^([^ ]+)$/,m=>m.replace(/-/g,' ')).replace(/[ _-]+cifras?$/i,'').replace(/[_]+/g,' ').replace(/\s*\(\d+\)\s*$/,'').replace(/\s+/g,' ').trim()||'Sem título';
 const SMALLW=new Set(['de','da','do','das','dos','e','a','o','as','os','ao','em','no','na','nos','nas','com','por','para','pra','que','um','uma']);
 function niceTitle(t){
   const lower=t===t.toLowerCase(),upper=t===t.toUpperCase()&&/[A-ZÀ-Ý]/.test(t);
@@ -1617,7 +1695,7 @@ function openImport(){
   const mom=h('select',{id:'im-mom'},h('option',{value:''},'Não definido'),MOMENTS.map(m=>h('option',{value:m.id},m.label)));
   const sea=h('select',{id:'im-sea'},h('option',{value:''},'Não definido'),SEASONS.map(s=>h('option',{value:s.id},s.label)));
   const list=h('ul',{class:'implist'}),sum=h('p',{class:'muted small',role:'status',style:'margin:8px 0 0'});
-  const input=h('input',{type:'file',id:'im-file',multiple:true,hidden:true,accept:'.txt,.text,.md,.cho,.crd,.pro,.chordpro,.docx,text/plain',onchange:async e=>{
+  const input=h('input',{type:'file',id:'im-file',multiple:true,hidden:true,accept:'.txt,.text,.md,.cho,.crd,.pro,.chordpro,.docx,.pdf,text/plain,application/pdf',onchange:async e=>{
     const files=[...e.target.files].slice(0,100);e.target.value='';
     if(!files.length)return;
     busy=true;pick.disabled=true;closeB.disabled=true;list.textContent='';
@@ -1628,14 +1706,14 @@ function openImport(){
       list.append(li);const st=li.firstChild;
       sum.textContent='Importando '+(i+1)+' de '+files.length+'…';
       try{
-        if(!IMPORT_OK.test(f.name))throw new Error(/\.pdf$/i.test(f.name)?'PDF não é aceito. Copie o texto e cole em Nova cifra.':'Formato não aceito.');
-        if(f.size>400000)throw new Error('Arquivo grande demais.');
-        const tidy=tidyImport(cleanLines(await fileToText(f)).join('\n'));const text=tidy.text;
+        if(!IMPORT_OK.test(f.name))throw new Error('Formato não aceito.');
+        if(f.size>(/\.pdf$/i.test(f.name)?8000000:400000))throw new Error('Arquivo grande demais.');
+        const fileTitle=titleFromName(f.name),hd=headerFromText(cleanLines(await fileToText(f)).join('\n'),fileTitle);const tidy=tidyImport(hd.text);const text=tidy.text;
         if(!text.trim())throw new Error('Arquivo vazio.');
-        const title=niceTitle(titleFromName(f.name));
+        const title=hd.title||niceTitle(fileTitle);
         if(have.has(normTitle(title))){dup++;st.textContent='•';li.append(h('small',{class:'muted'},' já existe na biblioteca, pulada'));continue}
         const now=new Date().toISOString();
-        await db.collection('songs').doc(newId()).set({title,artist:'',key:tidy.key||inferKey(text)||'',capo:tidy.capo,moment:mom.value,season:sea.value,years:[],occasion:'',text,createdAt:now,updatedAt:now});
+        await db.collection('songs').doc(newId()).set({title,artist:hd.artist,key:tidy.key||inferKey(text)||'',capo:tidy.capo,moment:mom.value,season:sea.value,years:[],occasion:'',text,createdAt:now,updatedAt:now});
         have.add(normTitle(title));ok++;st.textContent='✓';
       }catch(err){bad++;st.textContent='✕';li.append(h('small',{style:'color:var(--danger)'},' '+(err&&err.message&&err.message.length<90?err.message:'não foi possível importar')))}
     }
@@ -1648,7 +1726,7 @@ function openImport(){
   const d=h('div',{class:'dialog',role:'dialog','aria-modal':'true','aria-label':'Importar cifras'},
     h('h2',null,'Importar cifras de arquivos'),
     h('p',{class:'muted small',style:'margin:0'},'Escolha vários arquivos de uma vez. Cada um vira uma cifra e já entra na biblioteca. O título é o nome do arquivo.'),
-    h('p',{class:'muted small',style:'margin:0'},'Aceita .txt e .docx (Word). Para PDF, copie o texto e cole em Nova cifra.'),
+    h('p',{class:'muted small',style:'margin:0'},'Aceita .txt, .docx (Word) e PDF com texto. O PDF precisa de internet na primeira leitura.'),
     h('div',{class:'f'},h('label',{class:'lbl',for:'im-mom'},'Momento da missa para todas (opcional)'),mom),
     h('div',{class:'f'},h('label',{class:'lbl',for:'im-sea'},'Tempo litúrgico para todas (opcional)'),sea),
     h('div',{class:'end',style:'justify-content:flex-start'},pick,input),
