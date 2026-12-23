@@ -426,6 +426,16 @@ function transposeTok(tok,n,fl){
   cm=CHORD_RE.exec(tok);
   return cm?fmt(cm):tok;
 }
+function simplifyTok(tok){
+  const w=/^(\(*)(.*?)(\)*)$/.exec(tok);
+  let cm=CHORD_RE.exec(w[2]),pre=w[1],post=w[3];
+  if(!cm){cm=CHORD_RE.exec(tok);pre='';post=''}
+  if(!cm)return tok;
+  const minor=/^(m(?!aj)|min|-|dim|°|º)/.test(cm[3]);
+  return pre+cm[1]+cm[2]+(minor?'m':'')+post;
+}
+function simplifyLine(line){return line.replace(/\S+/g,t=>{const s=simplifyTok(t);return s.length<t.length?s+' '.repeat(t.length-s.length):s})}
+const simpLines=lines=>lines.map(l=>l.t==='chord'?{...l,text:simplifyLine(l.text)}:l);
 function transposeLine(line,n,fl){
   let out='',m;const re=/\S+/g;
   while((m=re.exec(line))){
@@ -835,7 +845,7 @@ function renderSong(id){
   const keyVal=h('span',{class:'keyval'}),sel=h('select',{class:'sel','aria-label':'Tom'});
   const draw=()=>{
     const fl=flatsFor(key,S.n,s.text);
-    let lns=songLines(s.text,S.n,fl);if(S.lyrics)lns=lyricsOnlyLines(lns);
+    let lns=songLines(s.text,S.n,fl);if(prefs.simple)lns=simpLines(lns);if(S.lyrics)lns=lyricsOnlyLines(lns);
     drawSheet(sheet,lns);sheet.classList.toggle('lyrics',!!S.lyrics);
     const shown=key?keyAfter(key,S.n):(S.n?(S.n>6?S.n-12:S.n)+'':'—');
     keyVal.textContent=shown;
@@ -843,8 +853,14 @@ function renderSong(id){
     reset.hidden=!S.n;save.hidden=!S.n||!S.canWrite;
   };
   const shift=d=>{S.n=((S.n+d)%12+12)%12;draw()};
-  if(key)for(const k of(mode?MIN:MAJ))sel.append(h('option',{value:k},k));
-  sel.addEventListener('change',()=>{S.n=((parseKey(sel.value).s-parseKey(key).s)%12+12)%12;draw()});
+  if(key){
+    const same=mode?MIN:MAJ,other=mode?MAJ:MIN;
+    const g1=h('optgroup',{label:mode?'Tons menores':'Tons maiores'}),g2=h('optgroup',{label:mode?'Tons maiores (levam ao relativo menor)':'Tons menores (levam ao relativo maior)'});
+    same.forEach(k=>g1.append(h('option',{value:k},k)));
+    other.forEach(k=>g2.append(h('option',{value:'x:'+k},k+' → '+canonKey(parseKey(k).s+(mode?-3:3),!!mode))));
+    sel.append(g1,g2);
+  }
+  sel.addEventListener('change',()=>{const v=sel.value,x=v.startsWith('x:'),p=parseKey(x?v.slice(2):v);S.n=((p.s+(x?(mode?-3:3):0)-parseKey(key).s)%12+12)%12;draw()});
   const reset=btn('Tom original',{cls:'sm',on:()=>{S.n=0;draw()}});
   const save=btn('Salvar neste tom',{cls:'sm',on:async()=>{
     try{
@@ -852,6 +868,7 @@ function renderSong(id){
       await db.collection('songs').doc(id).update({text:transposeText(s.text,S.n,fl),key:key?keyAfter(key,S.n):'',updatedAt:new Date().toISOString()});
       S.n=0;toast('Cifra salva no novo tom');
     }catch(e){toast(dbMsg(e))}}});
+  const simpBtn=h('button',{type:'button',class:'chip','aria-pressed':String(!!prefs.simple),title:'Troca acordes como G7M, Am7 e D/F# por G, Am e D',onclick:()=>{prefs.simple=!prefs.simple;savePrefs();simpBtn.setAttribute('aria-pressed',String(prefs.simple));draw()}},'Simplificar');
   const lyBtn=h('button',{type:'button',class:'chip','aria-pressed':String(!!S.lyrics),onclick:()=>{S.lyrics=!S.lyrics;lyBtn.setAttribute('aria-pressed',String(S.lyrics));draw()}},'Só a letra');
   const setFs=d=>{fs=Math.min(26,Math.max(10,fs+d));sheet.style.setProperty('--fs',fs+'px');try{localStorage.setItem('cifras-fs',fs)}catch(e){}};
   const tools=h('div',{class:'toolbar'},
@@ -859,7 +876,7 @@ function renderSong(id){
       h('button',{type:'button',class:'btn sm','aria-label':'Descer meio tom',onclick:()=>shift(-1)},ico('minus')),keyVal,
       h('button',{type:'button',class:'btn sm','aria-label':'Subir meio tom',onclick:()=>shift(1)},ico('plus')),
       key?sel:null,reset,save),
-    h('div',{class:'tgroup'},lyBtn),
+    h('div',{class:'tgroup'},simpBtn,lyBtn),
     h('div',{class:'tgroup'},h('span',{class:'lbl'},'Letra'),
       h('button',{type:'button',class:'btn sm','aria-label':'Diminuir letra',onclick:()=>setFs(-1)},'A−'),
       h('button',{type:'button',class:'btn sm','aria-label':'Aumentar letra',onclick:()=>setFs(1)},'A+')));
@@ -878,7 +895,7 @@ function renderSong(id){
     btn('Baixar PDF',{icon:'download',cls:'primary sm',on:()=>openPdf([{song:s,n:S.n}],{lyrics:!!S.lyrics})}),
     btn('Aparência',{cls:'sm',on:openAppearance}),
     S.canWrite?btn('Editar',{icon:'edit',cls:'sm',on:()=>go('editar-'+id)}):null,
-    btn('Copiar',{icon:'copy',cls:'sm',on:()=>copyText((S.lyrics?lyricsOnlyLines:(x=>x))(songLines(s.text,S.n,flatsFor(key,S.n,s.text))).map(l=>l.t==='sec'?'['+l.text+']':l.text).join('\n'))}),
+    btn('Copiar',{icon:'copy',cls:'sm',on:()=>copyText((S.lyrics?lyricsOnlyLines:(x=>x))((prefs.simple?simpLines:(x=>x))(songLines(s.text,S.n,flatsFor(key,S.n,s.text)))).map(l=>l.t==='sec'?'['+l.text+']':l.text).join('\n'))}),
     S.canWrite?btn('Duplicar',{cls:'sm',on:async()=>{
       const nid=newId(),now=new Date().toISOString(),{id:_i,...rest}=s;
       try{await db.collection('songs').doc(nid).set({...rest,title:s.title+' (cópia)',createdAt:now,updatedAt:now});go('editar-'+nid)}catch(e){toast(dbMsg(e))}}}):null,
@@ -1028,6 +1045,7 @@ function buildPdf(items,o,mock){
     if(idx>0||items.length>1)newPage(s.title);
     const key=s.key||inferKey(s.text);
     let lines=songLines(s.text,it.n,flatsFor(key,it.n,s.text));
+    if(o.simple)lines=simpLines(lines);
     if(o.lyrics)lines=lyricsOnlyLines(lines);
     let y=TOP;
     doc.setDrawColor(ACC[0],ACC[1],ACC[2]);doc.setLineWidth(0.9);doc.line(PW-M-3,TOP-1,PW-M-3,TOP+8);doc.line(PW-M-6,TOP+2,PW-M,TOP+2);
@@ -1435,7 +1453,7 @@ function drawPreview(host,pages){
 function openPdf(items,preset){
   items=items.filter(i=>i.song);
   if(!items.length)return;
-  const o={cols:1,size:10.5,meta:true,celeb:'',lyrics:!!(preset&&preset.lyrics)};
+  const o={cols:1,size:10.5,meta:true,celeb:'',lyrics:!!(preset&&preset.lyrics),simple:!!prefs.simple};
   const ov=document.getElementById('overlay');
   const close=()=>{clearTimeout(tm);ov.hidden=true;ov.textContent=''};
   const pv=h('div',{class:'pvbox'});
@@ -1466,7 +1484,8 @@ function openPdf(items,preset){
   const tog=(label,key)=>h('label',{class:'check sm'},h('input',{type:'checkbox',checked:!!prefs[key],onchange:e=>{prefs[key]=e.target.checked;savePrefs();applyPrefs();later()}}),label);
   const chordOpts=h('div',{class:'f'},h('div',{class:'lbl'},'Cor dos acordes'),sw);
   const chordBold=tog('Acordes em negrito','boldChords');
-  const sync=()=>{chordOpts.hidden=o.lyrics;chordBold.hidden=o.lyrics};
+  const simpChk=h('label',{class:'check sm',title:'Troca acordes como G7M, Am7 e D/F# por G, Am e D'},h('input',{type:'checkbox',checked:o.simple,onchange:e=>{o.simple=e.target.checked;later()}}),'Cifra simplificada (acordes básicos)');
+  const sync=()=>{chordOpts.hidden=o.lyrics;chordBold.hidden=o.lyrics;simpChk.hidden=o.lyrics};
   const go1=btn('Baixar PDF',{icon:'download',cls:'primary',on:async()=>{
     if(!window.jspdf){toast('O gerador de PDF não carregou. Conecte à internet e recarregue a página.');return}
     go1.disabled=true;
@@ -1494,6 +1513,7 @@ function openPdf(items,preset){
     h('div',{class:'f'},h('div',{class:'lbl'},'Colunas'),seg([[1,'1 coluna'],[2,'2 colunas']],()=>o.cols,v=>{o.cols=v})),
     h('div',{class:'f'},h('div',{class:'lbl'},'Tamanho da letra'),seg([[9,'Pequena'],[10.5,'Média'],[12,'Grande']],()=>o.size,v=>{o.size=v})),
     chordOpts,
+    h('div',{class:'f'},h('div',{class:'lbl'},'Acordes'),simpChk),
     h('div',{class:'f'},h('div',{class:'lbl'},'Negrito'),h('div',{class:'checks'},chordBold,tog('Letra em negrito','boldLyrics'))),
     h('label',{class:'check sm'},h('input',{type:'checkbox',checked:true,onchange:e=>{o.meta=e.target.checked;later()}}),'Mostrar momento, tempo litúrgico, ano e tom'),
     items.length>1?h('div',{class:'f'},h('div',{class:'lbl'},'Celebração na capa (opcional)'),celeb):null,
