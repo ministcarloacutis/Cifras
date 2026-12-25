@@ -332,6 +332,7 @@ body.nostage{overflow:hidden}
 .stage .btn.primary{color:var(--on-accent)}
 .sttools .practice{margin:0}
 .stage .keyval{color:inherit}
+.cifra.lyrics .ln.b{font-weight:700}
 </style>
 
 </head>
@@ -768,7 +769,7 @@ function drawSheet(el,lines){
   for(const l of lines){
     if(l.t==='blank')el.append(h('div',{class:'ln'},' '));
     else if(l.t==='sec')el.append(h('div',{class:'sec'},l.text));
-    else if(l.t==='lyric')el.append(h('div',{class:'ln'},l.text));
+    else if(l.t==='lyric')el.append(h('div',{class:'ln'+(l.b?' b':'')},l.text));
     else if(l.t==='note')el.append(h('div',{class:'ln note'},l.text));
     else{
       const d=h('div',{class:'ln'});
@@ -1033,6 +1034,19 @@ function renderEditor(id){
   const secs=h('div',{class:'tools'},h('span',{class:'muted small'},'Seção:'),
     ['Intro','Estrofe','Refrão','Ponte','Final'].map(s=>h('button',{type:'button',class:'chip',onclick:()=>{
       const pre=ta.selectionStart>0&&ta.value[ta.selectionStart-1]!=='\n'?'\n':'';ins(pre+'['+s+']\n')}},s)));
+  let undoVal=null;
+  const undoB=h('button',{type:'button',class:'chip',hidden:true,onclick:()=>{if(undoVal==null)return;ta.value=undoVal;undoVal=null;undoB.hidden=true;mark();drawPrev();toast('Voltei ao texto de antes')}},'Desfazer arrumação');
+  const fixB=h('button',{type:'button',class:'chip',title:'Junta acordes e letra, separa as seções e tira sobras de cópia',onclick:()=>{
+    const v=ta.value,f=tidyPaste(v);if(f===v){toast('O texto já está arrumado');return}
+    undoVal=v;ta.value=f;undoB.hidden=false;mark();drawPrev();toast('Texto arrumado')}},'Arrumar texto');
+  ta.addEventListener('paste',e=>{
+    const t=(e.clipboardData||window.clipboardData).getData('text');
+    if(!t||t.indexOf('\n')<0)return;
+    const f=tidyPaste(t);e.preventDefault();undoVal=ta.value;
+    let ok=false;try{ok=document.execCommand('insertText',false,f)}catch(x){}
+    if(!ok)ta.setRangeText(f,ta.selectionStart,ta.selectionEnd,'end');
+    undoB.hidden=false;mark();drawPrev();toast(f!==t?'Cifra arrumada ao colar':'Cifra colada');});
+  const tidyRow=h('div',{class:'tools'},h('span',{class:'muted small'},'Colou e bagunçou?'),fixB,undoB);
   const chordsBox=h('div',{class:'tools'});
   function drawChords(){
     chordsBox.textContent='';
@@ -1062,7 +1076,7 @@ function renderEditor(id){
     h('div',{class:'form'},mk('Título',title,'full'),mk('Autor ou grupo',artist),mk('Tom',keyS),mk('Capotraste',capo),mk('Instrumento da cifra',instr),mk('Andamento (BPM)',bpmI),mk('Link para ouvir',linkI,'full'),
       mk('Momento da missa',mom),mk('Tempo litúrgico',sea),mk('Celebração (opcional)',occ),dl,yf),
     h('div',{class:'split'},
-      h('div',null,h('div',{class:'pane-h'},'Cifra'),ta,secs,chordsBox,
+      h('div',null,h('div',{class:'pane-h'},'Cifra'),ta,tidyRow,secs,chordsBox,
         h('p',{class:'muted small',style:'margin:10px 0 0'},'Escreva os acordes numa linha acima da letra, alinhados com a sílaba. Pode colar cifras copiadas de outros sites.')),
       h('div',null,h('div',{class:'pane-h'},'Prévia (acordes em vermelho)'),prev)),
     err,
@@ -1077,19 +1091,17 @@ function renderEditor(id){
 const PDF_SAFE=s=>String(s==null?'':s).replace(/[^\u0000-ÿ‘’“”–—•…]/g,'?');
 function lyricsOnlyLines(lines){
   const hasSec=lines.some(l=>l.t==='sec');
-  const out=[];let sec=null,fresh=true,n=0;
+  const out=[];let sec=null,fresh=true,n=0,bold=false;
   const gap=()=>{if(out.length&&out[out.length-1].t!=='blank')out.push({t:'blank',text:''})};
-  const flushSec=()=>{if(sec){gap();out.push(sec);out.push({t:'note',text:'(instrumental)'});sec=null}};
   for(const l of lines){
-    if(l.t==='chord')continue;
-    if(l.t==='sec'){flushSec();sec=l;fresh=false;continue}
-    if(l.t==='blank'){flushSec();if(out.length&&out[out.length-1].t!=='blank')out.push(l);fresh=true;continue}
+    if(l.t==='chord'||l.t==='note')continue;
+    if(l.t==='sec'){sec=l;bold=/refr[aã]o|coro|\bref\b/i.test(l.text);fresh=false;continue}
+    if(l.t==='blank'){if(out.length&&out[out.length-1].t!=='blank')out.push(l);fresh=true;continue}
     if(sec){gap();out.push(sec);sec=null}
     else if(fresh&&!hasSec){gap();out.push({t:'sec',text:'Parte '+(++n)})}
     fresh=false;
-    out.push(l);
+    out.push(bold?{...l,b:true}:l);
   }
-  flushSec();
   while(out.length&&out[out.length-1].t==='blank')out.pop();
   return out;
 }
@@ -1110,7 +1122,7 @@ function buildPdf(items,o,mock){
     doc.text(PDF_SAFE(new Date().toLocaleDateString('pt-BR',{day:'numeric',month:'long',year:'numeric'})),M,y);y+=12;
     items.forEach((it,i)=>{
       if(y>maxY-6){newPage('Repertório');y=TOP}
-      const s=it.song,k=s.key?keyAfter(s.key,it.n):'';
+      const s=it.song,k=s.key&&!o.lyrics?keyAfter(s.key,it.n):'';
       doc.setFont('helvetica','bold');doc.setFontSize(12);color(ACC);doc.text(String(i+1),M,y);
       doc.setFont('helvetica','normal');doc.setFontSize(8.5);color(MUT);
       doc.text(PDF_SAFE((mById[s.moment]?mById[s.moment].label:'').toUpperCase()),M+9,y-3.6);
@@ -1142,14 +1154,14 @@ function buildPdf(items,o,mock){
     doc.setDrawColor(LINE[0],LINE[1],LINE[2]);doc.setLineWidth(0.3);doc.line(M,y+2,PW-M,y+2);y+=8;
     if(o.diagrams&&!o.lyrics)y=pdfChordRow(doc,uniqueChords(lines),instrOf(s),M,y,CW);
     const cols=o.cols,colW=(CW-(cols-1)*GUT)/cols;
-    const lyr=!!o.lyrics;
+    const lyr=!!o.lyrics,LFONT=o.font==='times'?'times':'helvetica';
     let size=lyr?o.size+2.5:o.size;
     if(!lyr){
       const maxLen=Math.max(1,...lines.filter(l=>l.t==='chord'||l.t==='lyric').map(l=>l.text.length));
       while(size>6.5&&maxLen*size*0.6*PT>colW)size-=0.25;
     }
     const lh=size*PT*(lyr?1.5:1.38);
-    if(lyr){doc.setFont('helvetica',prefs.boldLyrics?'bold':'normal');doc.setFontSize(size);lines.forEach(l=>{if(l.t==='lyric')l.rows=doc.splitTextToSize(PDF_SAFE(l.text),colW)})}
+    if(lyr){doc.setFont('helvetica',prefs.boldLyrics?'bold':'normal');doc.setFontSize(size);lines.forEach(l=>{if(l.t==='lyric'){doc.setFont(LFONT,(prefs.boldLyrics||l.b)?'bold':'normal');l.rows=doc.splitTextToSize(PDF_SAFE(l.text),colW)}})}
     const hOf=l=>l.t==='sec'?lh*1.7:lh*(l.rows?l.rows.length:1);
     const blocks0=[];let pend=[];
     const flush=()=>{if(pend.length){blocks0.push({it:pend,h:pend.reduce((a,x)=>a+x.h,0)});pend=[]}};
@@ -1181,7 +1193,7 @@ function buildPdf(items,o,mock){
         }else if(l.t==='note'){
           doc.setFont('helvetica','italic');doc.setFontSize(size*0.85);color(MUT);doc.text(PDF_SAFE(l.text),x,cy+lh*0.74);cy+=lh;
         }else if(lyr){
-          doc.setFont('helvetica',prefs.boldLyrics?'bold':'normal');doc.setFontSize(size);color(NAVY);
+          doc.setFont(LFONT,(prefs.boldLyrics||l.b)?'bold':'normal');doc.setFontSize(size);color(NAVY);
           l.rows.forEach((r,i)=>doc.text(r,x,cy+lh*0.74+i*lh));cy+=lh*l.rows.length;
         }else{
           doc.setFont('courier',(l.t==='chord'?prefs.boldChords:prefs.boldLyrics)?'bold':'normal');doc.setFontSize(size);color(l.t==='chord'?RED:NAVY);
@@ -1492,7 +1504,7 @@ class PreviewDoc{
   width(s){
     if(this.m)return this.m.getTextWidth(s);
     if(this.f==='courier')return s.length*0.6*this.fs*PV_MM;
-    const c=this.cv;c.font=(this.st==='bold'?'bold ':'')+'100px '+PV_SANS;return c.measureText(s).width/100*this.fs*PV_MM;
+    const c=this.cv;c.font=(this.st==='bold'?'bold ':'')+'100px '+(this.f==='times'?'Times,"Liberation Serif",serif':PV_SANS);return c.measureText(s).width/100*this.fs*PV_MM;
   }
   splitTextToSize(t,w){
     if(this.m)return this.m.splitTextToSize(t,w);
@@ -1530,7 +1542,7 @@ function drawPreview(host,pages){
         g.font=sty+px+'px '+PV_MONO;
         for(let i=0;i<p.s.length;i++)g.fillText(p.s[i],(x+i*0.6*p.fs*PV_MM)*S,p.y*S);
       }else{
-        g.font=sty+px+'px '+PV_SANS;
+        g.font=sty+px+'px '+(p.f==='times'?'"Times New Roman",Times,"Liberation Serif",serif':PV_SANS);
         if('letterSpacing' in g)g.letterSpacing=((p.cs||0)*S)+'px';
         g.fillText(p.s,x*S,p.y*S);
         if('letterSpacing' in g)g.letterSpacing='0px';
@@ -1545,7 +1557,7 @@ function drawPreview(host,pages){
 function openPdf(items,preset){
   items=items.filter(i=>i.song);
   if(!items.length)return;
-  const o={cols:1,size:10.5,meta:true,celeb:(preset&&preset.celeb)||'',lyrics:!!(preset&&preset.lyrics),simple:!!prefs.simple,diagrams:false};
+  const o={cols:1,size:10.5,meta:true,celeb:(preset&&preset.celeb)||'',lyrics:!!(preset&&preset.lyrics),font:'helvetica',simple:!!prefs.simple,diagrams:false};
   const ov=document.getElementById('overlay');
   const close=()=>{clearTimeout(tm);ov.hidden=true;ov.textContent=''};
   const pv=h('div',{class:'pvbox'});
@@ -1596,6 +1608,7 @@ function openPdf(items,preset){
     shareBtn.disabled=true;
     try{await sharePdf(buildPdf(items,o),fileName(items),items[0].song.title)}catch(e){toast('Não foi possível gerar o PDF.')}
     shareBtn.disabled=false}}):null;
+  const lyrFont=h('div',{class:'f'},h('div',{class:'lbl'},'Fonte da letra (só a letra)'),seg([['helvetica','Padrão'],['times','Com serifa']],()=>o.font,v=>{o.font=v}));
   const zoomBtn=btn('Ampliar prévia',{cls:'sm',on:()=>{big=!big;pv.classList.toggle('big',big);zoomBtn.lastChild.textContent=big?'Ajustar à tela':'Ampliar prévia'}});
   const celeb=h('input',{type:'text',id:'pdf-celeb',value:o.celeb,placeholder:'Ex.: 4º Domingo do Advento · Ano B',oninput:e=>{o.celeb=e.target.value;later()}});
   const d=h('div',{class:'dialog pdfdlg',role:'dialog','aria-modal':'true','aria-label':'Baixar PDF'},
@@ -1603,6 +1616,7 @@ function openPdf(items,preset){
     h('p',{class:'muted small',style:'margin:0'},items.length>1?items.length+' cifras, cada uma em sua página, com capa na ordem escolhida.':items[0].song.title+(items[0].n?' (no tom transposto)':'')),
     h('div',{class:'pvstick'},h('div',{class:'prow2'},h('div',{class:'lbl',style:'margin:0'},'Prévia'),note,zoomBtn),pv),
     h('div',{class:'f'},h('div',{class:'lbl'},'Conteúdo'),seg([[false,'Letra e cifra'],[true,'Só a letra']],()=>o.lyrics,v=>{o.lyrics=v})),
+    lyrFont,
     h('div',{class:'f'},h('div',{class:'lbl'},'Colunas'),seg([[1,'1 coluna'],[2,'2 colunas']],()=>o.cols,v=>{o.cols=v})),
     h('div',{class:'f'},h('div',{class:'lbl'},'Tamanho da letra'),seg([[9,'Pequena'],[10.5,'Média'],[12,'Grande']],()=>o.size,v=>{o.size=v})),
     chordOpts,
@@ -1785,6 +1799,7 @@ function niceTitle(t){
 }
 /* tira do texto as linhas de cabeçalho (Tom, Capotraste) e as passa para os campos da cifra */
 function tidyImport(raw){
+  raw=tidyPaste(raw);
   let key='',capo=0;
   const keep=[];
   const lines=raw.split('\n');
@@ -2421,6 +2436,86 @@ function backupBanner(){
     h('div',null,h('b',null,'Hora de fazer o backup'),
       h('p',null,(last?'Faz '+d+' dias desde o último. ':'Você ainda não baixou nenhum. ')+'O plano gratuito do Firebase não guarda cópias sozinho, então baixe um arquivo e deixe no celular ou no e-mail.')),
     h('div',{class:'tright'},btn('Baixar backup',{cls:'sm primary',on:makeBackup}),btn('Depois',{cls:'sm',on:()=>{lsSet('cifras-bksnooze',String(Date.now()));document.getElementById('bkbanner').remove()}})));
+}
+
+/* ---- Arrumar cifra colada de outros sites ---- */
+const strongChord=t=>{const x=t.replace(/^\(+|\)+$/g,'');return CHORD_RE.test(x)&&!/^[AE]$/.test(x)};
+function pairFromTokens(parts){ /* parts: [{chord:true,s}|{s:'palavra'}] -> [linhaAcordes, linhaLetra] */
+  let ly='',ch='';
+  for(const p of parts){
+    if(p.chord){const col=ly.length+(ly&&!/\s$/.test(ly)?0:0);if(ch.length>col)ch+=' ';while(ch.length<col)ch+=' ';ch+=p.s}
+    else{ly+=p.s}
+  }
+  return[ch.replace(/\s+$/,''),ly.replace(/\s+$/,'')];
+}
+function tidyPaste(raw){
+  let L=String(raw).replace(/\r\n?/g,'\n').replace(/[\u200b\u200c\u200d\ufeff]/g,'').replace(/\u00a0/g,' ').replace(/\t/g,'    ').split('\n').map(l=>l.replace(/\s+$/,''));
+  L=L.filter(l=>!JUNK.test(l));
+  /* acordes no meio da letra: [G]Fica [D]perto  ou  G Fica D perto */
+  const mid=[];
+  for(const l of L){
+    if(!l.trim()||SEC_ONLY.test(l)||SEC_WORD.test(l)){mid.push(l);continue}
+    if(/\[[^\]]+\]/.test(l)&&/\[([^\]]+)\]/g.test(l)){
+      const segs=l.split(/(\[[^\]]+\])/).filter(x=>x!=='');
+      const hasCh=segs.some(x=>/^\[[^\]]+\]$/.test(x)&&CHORD_RE.test(x.slice(1,-1).trim()));
+      if(hasCh){
+        const parts=segs.map(x=>/^\[[^\]]+\]$/.test(x)&&CHORD_RE.test(x.slice(1,-1).trim())?{chord:true,s:x.slice(1,-1).trim()}:{s:x});
+        const[c,y]=pairFromTokens(parts);if(c)mid.push(c);if(y)mid.push(y);continue}
+    }
+    const c0=classify(l);
+    if(c0.t==='lyric'){
+      const tk=l.trim().split(/\s+/),st=tk.filter(strongChord);
+      const words=tk.filter(t=>!isChordTok(t));
+      if(st.length&&words.length>=2&&st.length<=words.length){
+        /* reconstrói a letra com um espaço entre palavras */
+        let ly='',ch='';
+        for(const t of tk){
+          if(isChordTok(t)){const col=ly.length+(ly?1:0);if(ch.length>col)ch+=' ';while(ch.length<col)ch+=' ';ch+=t}
+          else ly+=(ly?' ':'')+t;
+        }
+        mid.push(ch.replace(/\s+$/,''));mid.push(ly);continue;
+      }
+    }
+    mid.push(l);
+  }
+  L=mid;
+  /* tira o recuo comum */
+  const ind=Math.min(...L.filter(l=>l.trim()).map(l=>l.match(/^ */)[0].length));
+  if(isFinite(ind)&&ind>0)L=L.map(l=>l.slice(ind));
+  /* texto com linha em branco entre todas as linhas */
+  const nb=L.filter(l=>l.trim()).length;let adj=0;
+  for(let i=1;i<L.length;i++)if(L[i].trim()&&L[i-1].trim())adj++;
+  if(nb>=6&&adj<=nb*0.15){
+    const o=[];let run=0;
+    for(const l of L){if(l.trim()){if(run>=2)o.push('');run=0;o.push(l)}else run++}
+    L=o;
+  }
+  /* acordes separados da letra por uma linha em branco */
+  const ty=L.map(l=>l.trim()?classify(l).t:'blank');
+  let c1=0,c2=0;
+  for(let i=0;i<L.length-1;i++){
+    if(ty[i]!=='chord')continue;
+    if(ty[i+1]==='lyric')c2++;
+    else if(ty[i+1]==='blank'&&ty[i+2]==='lyric')c1++;
+  }
+  if(c1>=3&&c1>c2){
+    const o=[];
+    for(let i=0;i<L.length;i++){
+      o.push(L[i]);
+      if(ty[i]==='chord'&&ty[i+1]==='blank'&&ty[i+2]==='lyric')i++;
+    }
+    L=o;
+  }
+  /* uma linha em branco antes de cada seção, no máximo uma entre blocos */
+  const res=[];
+  for(let i=0;i<L.length;i++){
+    const l=L[i],t=l.trim()?classify(l).t:'blank';
+    if((t==='sec'||t==='sc')&&res.length&&res[res.length-1].trim())res.push('');
+    if(t==='blank'&&(!res.length||!res[res.length-1].trim()))continue;
+    res.push(l);
+  }
+  while(res.length&&!res[res.length-1].trim())res.pop();
+  return res.join('\n');
 }
 
 /* ---------- Sessão, login e pessoas ---------- */
