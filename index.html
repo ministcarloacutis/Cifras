@@ -333,6 +333,7 @@ body.nostage{overflow:hidden}
 .sttools .practice{margin:0}
 .stage .keyval{color:inherit}
 .cifra.lyrics .ln.b{font-weight:700}
+.rrow.go{cursor:pointer}
 </style>
 
 </head>
@@ -1114,7 +1115,7 @@ function buildPdf(items,o,mock){
   const PW=210,PH=297,M=16,TOP=16,BOT=20,GUT=8,CW=PW-2*M,PT=0.352778,maxY=PH-BOT;
   const NAVY=[19,32,59],ACC=[31,63,143],RED=chordRgb(),MUT=[96,108,132],LINE=[205,212,226];
   const pageTitle={1:items.length>1?'Repertório':items[0].song.title};
-  let page=1;
+  let page=1;const TOC=[],START={};
   const newPage=t=>{doc.addPage();page++;pageTitle[page]=t};
   const color=c=>doc.setTextColor(c[0],c[1],c[2]);
   if(items.length>1){
@@ -1133,12 +1134,14 @@ function buildPdf(items,o,mock){
       doc.setFontSize(12);color(NAVY);doc.text(PDF_SAFE(doc.splitTextToSize(s.title,CW-40)[0]),M+9,y+0.6);
       if(k){doc.setFont('courier','bold');doc.text(PDF_SAFE(k),PW-M,y+0.6,{align:'right'})}
       doc.setDrawColor(LINE[0],LINE[1],LINE[2]);doc.setLineWidth(0.2);doc.line(M,y+3.2,PW-M,y+3.2);
+      TOC.push({page,x:M,y:y-6,w:CW,h:10,idx:i});
       y+=10.5;
     });
   }
   items.forEach((it,idx)=>{
     const s=it.song;
     if(idx>0||items.length>1)newPage(s.title);
+    START[idx]=page;
     const key=s.key||inferKey(s.text);
     let lines=songLines(s.text,it.n,flatsFor(key,it.n,s.text));
     if(o.simple)lines=simpLines(lines);
@@ -1206,6 +1209,7 @@ function buildPdf(items,o,mock){
       }
     }
   });
+  if(doc.link)for(const t of TOC){if(START[t.idx]){doc.setPage(t.page);doc.link(t.x,t.y,t.w,t.h,{pageNumber:START[t.idx]})}}
   const total=doc.getNumberOfPages();
   for(let p=1;p<=total;p++){
     doc.setPage(p);doc.setDrawColor(LINE[0],LINE[1],LINE[2]);doc.setLineWidth(0.3);doc.line(M,PH-14,PW-M,PH-14);
@@ -1493,6 +1497,7 @@ const PV_MM=0.352778;
 class PreviewDoc{
   constructor(m){this.m=m;this.pages=[[]];this.cur=0;this.f='helvetica';this.st='normal';this.fs=10;this.tc=[0,0,0];this.dc=[0,0,0];this.fc=[255,255,255];this.lw=0.2;
     this.cv=m?null:document.createElement('canvas').getContext('2d')}
+  link(){}
   setFont(n,s){this.f=n;this.st=s||'normal';if(this.m)this.m.setFont(n,s||'normal')}
   setFontSize(s){this.fs=s;if(this.m)this.m.setFontSize(s)}
   setTextColor(r,g,b){this.tc=[r,g,b]}
@@ -2299,7 +2304,7 @@ function renderRep(id){
   const ce=h('input',{type:'text',id:'rp-celeb',value:r.celeb,maxlength:'120',placeholder:'Ex.: 4º Domingo do Advento · Ano B (vai na capa do PDF)',onchange:e=>upd({celeb:e.target.value.trim()})});
   const row=x=>{
     const s=x.song,key=s?(s.key||inferKey(s.text)):'';
-    return h('div',{class:'rrow'},h('span',{class:'rn'},String(x.k+1)),
+    return h('div',{class:'rrow'+(s?' go':''),onclick:e=>{if(s&&!e.target.closest('button,a'))go('cifra-'+s.id)}},h('span',{class:'rn'},String(x.k+1)),
       h('div',{class:'rmain'},s?h('a',{href:'#cifra-'+s.id},h('b',null,s.title)):h('b',{class:'muted'},'(cifra apagada)'),
         h('small',null,[s&&s.artist,key?'Tom '+keyAfter(key,x.n):'',s?instrOf(s)==='teclado'?'Teclado':'Violão':''].filter(Boolean).join(' · '))),
       h('div',{class:'racts'},
