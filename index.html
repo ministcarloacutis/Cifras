@@ -334,6 +334,19 @@ body.nostage{overflow:hidden}
 .stage .keyval{color:inherit}
 .cifra.lyrics .ln.b{font-weight:700}
 .rrow.go{cursor:pointer}
+
+/* ---- biblioteca A–Z e missas ---- */
+.viewseg{margin:0 0 12px}
+.letter{font:600 13px var(--f-ui,inherit);color:var(--accent);letter-spacing:.08em;margin:14px 2px 6px;scroll-margin-top:90px}
+.jump{display:flex;gap:4px;flex-wrap:wrap;margin:0 0 6px}
+.jump button{background:var(--glass-2);border:1px solid var(--line);border-radius:8px;min-width:30px;height:30px;color:inherit;font:inherit;font-size:13px;cursor:pointer}
+.alpha{display:flex;flex-direction:column;gap:8px}
+.fgrid{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));margin-bottom:10px}.fgrid.one{margin-bottom:8px}
+.folder{display:flex;gap:12px;align-items:flex-start;background:var(--glass-2);border:1px solid var(--line);border-radius:16px;padding:14px;color:inherit;text-decoration:none;min-width:0}
+.folder .fold{color:var(--accent);flex:none;margin-top:2px}
+.folder .fmain{display:flex;flex-direction:column;gap:3px;min-width:0}
+.folder small{color:var(--muted)}.folder .fsongs{font-size:12.5px;color:var(--muted);overflow-wrap:anywhere}
+.month{font-weight:600;color:var(--muted);margin:14px 2px 6px;font-size:14px}
 </style>
 
 </head>
@@ -810,7 +823,7 @@ function fit(s){
 function visible(){
   const q=norm(S.f.q);
   const all=[...S.songs.values()].filter(s=>!q||norm(s.title+' '+s.artist+' '+s.occasion).includes(q));
-  const by=(a,b)=>a.title.localeCompare(b.title,'pt-BR');
+  const skey=s=>norm(s.title).replace(/^[^a-z0-9]+/,'');const by=(a,b)=>skey(a).localeCompare(skey(b),'pt-BR',{numeric:true});
   const exact=all.filter(s=>fit(s)===2).sort(by),gen=all.filter(s=>fit(s)===1).sort(by);
   return{exact,gen};
 }
@@ -841,10 +854,10 @@ function refreshLibrary(){
   }
   const n=exact.length+gen.length;
   mount.append(h('div',{class:'count'},n+(n===1?' canto':' cantos')+' na biblioteca'+(S.songs.size!==n?' (de '+S.songs.size+')':'')));
-  if(exact.length)mount.append(h('div',{class:'list'},exact.map(songRow)));
+  if(exact.length)mount.append(alphaList(exact));
   if(gen.length){
     mount.append(h('div',{class:'group-title'},'Servem para qualquer '+(S.f.season&&S.f.year?'tempo ou ano':S.f.season?'tempo':'ano')));
-    mount.append(h('div',{class:'list'},gen.map(songRow)));
+    mount.append(alphaList(gen));
   }
   drawBar();
 }
@@ -860,7 +873,7 @@ function drawBar(){
         const ix=id=>{const k=MOMENTS.findIndex(m=>m.id===S.songs.get(id).moment);return k<0?99:k};
         S.sel=S.sel.map((id,i)=>[id,i]).sort((a,b)=>ix(a[0])-ix(b[0])||a[1]-b[1]).map(x=>x[0]);refreshLibrary();toast('Cifras na ordem da missa')}}):null,
       btn('Limpar',{cls:'sm',on:()=>{S.sel=[];refreshLibrary()}}),
-      btn('Salvar repertório',{cls:'sm',on:()=>newRepDialog(S.sel.map(id=>({songId:id,n:0})))}),
+      btn('Salvar como missa',{cls:'sm',on:()=>newRepDialog(S.sel.map(id=>({songId:id,n:0})))}),
       btn('Baixar PDF',{icon:'download',cls:'primary sm',on:()=>openPdf(S.sel.map(id=>({song:S.songs.get(id),n:0})))}))));
   document.body.append(bar);
 }
@@ -888,7 +901,7 @@ function renderLibrary(){
       oninput:e=>{S.f.q=e.target.value;refreshLibrary()}}));
   $app.append(
     topbar(S.canWrite&&!S.noDb?h('div',{class:'tright'},btn('Importar arquivos',{on:openImport}),btn('Nova cifra',{icon:'plus',cls:'primary',on:()=>go('nova')})):null),
-    strip,backupBanner(),navRow(),search,
+    strip,backupBanner(),viewSeg('lib'),navRow(),search,
     chipRow('Momento da missa',MOMENTS,'moment',false),
     chipRow('Tempo litúrgico',SEASONS,'season',true),
     chipRow('Ano litúrgico',YEARS,'year',false),
@@ -1302,7 +1315,7 @@ function sessionControls(){
       h('span',{class:'muted small',style:'display:block;overflow-wrap:anywhere'},SESSION.user.email||''))),
     ok?item('Meu perfil',()=>go('perfil')):null,
     item('Aparência',openAppearance),
-    ok?item('Repertórios',()=>go('repertorios')):null,
+    ok?item('Missas que já toquei',()=>go('repertorios')):null,
     ok?item('Escala do ministério',()=>go('escala')):null,
     ok?item('Salmo do dia',()=>go('salmo')):null,
     ok?item('Sobre o app',()=>go('sobre')):null,
@@ -1617,7 +1630,6 @@ function openPdf(items,preset){
     shareBtn.disabled=true;
     try{await sharePdf(buildPdf(items,o),fileName(items),items[0].song.title)}catch(e){toast('Não foi possível gerar o PDF.')}
     shareBtn.disabled=false}}):null;
-  const lyrFont=h('div',{class:'f'},h('div',{class:'lbl'},'Fonte da letra (só a letra)'),seg([['helvetica','Padrão'],['times','Com serifa']],()=>o.font,v=>{o.font=v}));
   const zoomBtn=btn('Ampliar prévia',{cls:'sm',on:()=>{big=!big;pv.classList.toggle('big',big);zoomBtn.lastChild.textContent=big?'Ajustar à tela':'Ampliar prévia'}});
   const celeb=h('input',{type:'text',id:'pdf-celeb',value:o.celeb,placeholder:'Ex.: 4º Domingo do Advento · Ano B',oninput:e=>{o.celeb=e.target.value;later()}});
   const d=h('div',{class:'dialog pdfdlg',role:'dialog','aria-modal':'true','aria-label':'Baixar PDF'},
@@ -1625,7 +1637,6 @@ function openPdf(items,preset){
     h('p',{class:'muted small',style:'margin:0'},items.length>1?items.length+' cifras, cada uma em sua página, com capa na ordem escolhida.':items[0].song.title+(items[0].n?' (no tom transposto)':'')),
     h('div',{class:'pvstick'},h('div',{class:'prow2'},h('div',{class:'lbl',style:'margin:0'},'Prévia'),note,zoomBtn),pv),
     h('div',{class:'f'},h('div',{class:'lbl'},'Conteúdo'),seg([[false,'Letra e cifra'],[true,'Só a letra']],()=>o.lyrics,v=>{o.lyrics=v})),
-    lyrFont,
     h('div',{class:'f'},h('div',{class:'lbl'},'Colunas'),seg([[1,'1 coluna'],[2,'2 colunas']],()=>o.cols,v=>{o.cols=v})),
     h('div',{class:'f'},h('div',{class:'lbl'},'Tamanho da letra'),seg([[9,'Pequena'],[10.5,'Média'],[12,'Grande']],()=>o.size,v=>{o.size=v})),
     chordOpts,
@@ -2241,13 +2252,34 @@ const backLink=()=>h('a',{class:'back',href:'#biblioteca'},ico('back'),'Bibliote
 
 function navRow(){
   const b=(l,hh)=>h('a',{class:'btn sm',href:'#'+hh},l);
-  return h('div',{class:'navrow'},b('Repertórios','repertorios'),b('Escala do ministério','escala'),b('Salmo do dia','salmo'));
+  return h('div',{class:'navrow'},b('Escala do ministério','escala'));
+}
+function viewSeg(cur){
+  return h('div',{class:'seg viewseg'},[['lib','Ordem alfabética','biblioteca'],['missas','Missas que já toquei','repertorios']].map(([k,l,r])=>
+    h('button',{type:'button','aria-pressed':String(k===cur),onclick:()=>{if(k!==cur)go(r)}},l)));
+}
+const folderSvg=()=>{const s=document.createElement('span');s.className='fold';
+  s.innerHTML='<svg viewBox="0 0 24 20" width="30" height="25" aria-hidden="true"><path d="M2 4.5A1.5 1.5 0 0 1 3.5 3h5l2 2.5h10A1.5 1.5 0 0 1 22 7v10a1.5 1.5 0 0 1-1.5 1.5h-17A1.5 1.5 0 0 1 2 17z" fill="currentColor" opacity=".9"/></svg>';return s};
+const MESES=['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
+function letterOf(s){const c=norm(s.title).replace(/^[^a-z0-9]+/,'')[0]||'#';return /[a-z]/.test(c)?c.toUpperCase():'#'}
+let ALPHA=0;
+function alphaList(arr){
+  const uid=++ALPHA;
+  const box=h('div',{class:'alpha'});let last='';
+  const letters=[];
+  for(const s of arr){
+    const l=letterOf(s);
+    if(l!==last){last=l;letters.push(l);box.append(h('div',{class:'letter',id:'L-'+l+'-'+uid},l))}
+    box.append(songRow(s));
+  }
+  const jump=letters.length>3?h('div',{class:'jump'},letters.map(l=>h('button',{type:'button',onclick:()=>{const e=document.getElementById('L-'+l+'-'+uid);if(e)e.scrollIntoView({behavior:'smooth',block:'start'})}},l))):null;
+  return h('div',null,jump,box);
 }
 
 /* ---- Repertórios ---- */
 function newRepDialog(items){
-  const name=h('input',{type:'text',id:'r-name',placeholder:'Ex.: Missa das 19h',maxlength:'80'}),date=h('input',{type:'date',id:'r-date',value:todayYmd()});
-  miniDialog('Novo repertório',[fld('Nome',name),fld('Data',date),
+  const name=h('input',{type:'text',id:'r-name',placeholder:'Ex.: Missa de Natal',maxlength:'80'}),date=h('input',{type:'date',id:'r-date',value:todayYmd()});
+  miniDialog('Novo arquivo de missa',[fld('Nome',name),fld('Data',date),
     items&&items.length?h('p',{class:'muted small',style:'margin:0'},items.length+' cifras entram na ordem escolhida.'):null],'Criar',async()=>{
     const nm=name.value.trim()||('Missa de '+dmy(date.value||todayYmd()));
     const id='r'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),now=new Date().toISOString();
@@ -2257,17 +2289,30 @@ function newRepDialog(items){
   setTimeout(()=>name.focus(),50);
 }
 function renderReps(){
-  $app.append(topbar(),backLink(),h('h1',{style:'font-size:30px'},'Repertórios'),
-    h('p',{class:'muted small',style:'margin:4px 0 14px'},'Listas de cantos prontas para cada missa. Todas as pessoas aprovadas veem e editam.'),
-    h('div',{class:'tright',style:'margin-bottom:12px'},btn('Novo repertório',{icon:'plus',cls:'primary',on:()=>newRepDialog([])})));
+  $app.append(topbar(),backLink(),h('h1',{style:'font-size:30px'},'Missas'),viewSeg('missas'),
+    h('p',{class:'muted small',style:'margin:10px 0 12px'},'Cada missa é um arquivo com as músicas que você tocou. Ao salvar uma seleção como missa, ela aparece aqui. Depois que o dia passa, ela vai para "Missas que já toquei".'),
+    h('div',{class:'tright',style:'margin-bottom:12px'},btn('Novo arquivo de missa',{icon:'plus',cls:'primary',on:()=>newRepDialog([])})));
   if(R.err){$app.append(rulesHint());return}
   if(!R.loaded){$app.append(loadingBlock());return}
-  const list=[...R.map.values()].sort((a,b)=>(b.date||'').localeCompare(a.date||'')||(b.createdAt||'').localeCompare(a.createdAt||''));
-  if(!list.length){$app.append(h('div',{class:'empty'},h('h2',null,'Nenhum repertório ainda'),
-    h('p',null,'Crie um repertório aqui ou, na biblioteca, selecione cifras e toque em Salvar repertório.')));return}
-  $app.append(h('div',{class:'list'},list.map(r=>h('article',{class:'row'},
-    h('a',{class:'main',href:'#repertorio-'+r.id},h('h3',null,r.name),
-      h('p',{class:'sub'},[dmy(r.date),r.items.length+(r.items.length===1?' canto':' cantos')].filter(Boolean).join(' · '))),h('span')))));
+  if(!R.map.size){$app.append(h('div',{class:'empty'},h('h2',null,'Nenhuma missa ainda'),
+    h('p',null,'Crie um arquivo aqui ou, na biblioteca, marque as cifras e toque em Salvar como missa.')));return}
+  const t=todayYmd(),all=[...R.map.values()];
+  const up=all.filter(r=>!r.date||r.date>=t).sort((a,b)=>(a.date||'9').localeCompare(b.date||'9'));
+  const past=all.filter(r=>r.date&&r.date<t).sort((a,b)=>b.date.localeCompare(a.date));
+  const card=r=>{
+    const titles=r.items.map(x=>S.songs.get(x.songId)).filter(Boolean).map(s=>s.title);
+    return h('a',{class:'folder',href:'#repertorio-'+r.id},folderSvg(),
+      h('div',{class:'fmain'},h('b',null,r.name),h('small',null,[dmy(r.date),r.items.length+(r.items.length===1?' canto':' cantos')].filter(Boolean).join(' · ')),
+        titles.length?h('span',{class:'fsongs'},titles.slice(0,4).join(' · ')+(titles.length>4?' · e mais '+(titles.length-4):'')):null));
+  };
+  if(up.length)$app.append(h('div',{class:'group-title'},'Hoje e próximas'),h('div',{class:'fgrid'},up.map(card)));
+  let cur='';
+  if(past.length)$app.append(h('div',{class:'group-title'},'Missas que já toquei'));
+  for(const r of past){
+    const d=new Date(r.date+'T12:00:00'),k=MESES[d.getMonth()]+' de '+d.getFullYear();
+    if(k!==cur){cur=k;$app.append(h('div',{class:'month'},k))}
+    $app.append(h('div',{class:'fgrid one'},card(r)));
+  }
 }
 function addSongsDialog(r){
   const q=h('input',{type:'search',id:'as-q',placeholder:'Buscar cifra'}),box=h('div',{class:'aslist'});
@@ -2292,9 +2337,9 @@ function addSongsDialog(r){
 function renderRep(id){
   $app.append(topbar());
   const r=R.map.get(id);
-  const back=h('a',{class:'back',href:'#repertorios'},ico('back'),'Repertórios');
+  const back=h('a',{class:'back',href:'#repertorios'},ico('back'),'Missas');
   if(R.err){$app.append(back,rulesHint());return}
-  if(!r){$app.append(back,R.loaded?h('div',{class:'empty'},h('h2',null,'Repertório não encontrado'),h('p',null,'Ele pode ter sido apagado por outra pessoa.')):loadingBlock());return}
+  if(!r){$app.append(back,R.loaded?h('div',{class:'empty'},h('h2',null,'Missa não encontrada'),h('p',null,'Ele pode ter sido apagado por outra pessoa.')):loadingBlock());return}
   const upd=async p=>{try{await db.collection('repertoires').doc(id).update({...p,...stamp()})}catch(e){toast(dbMsg(e))}};
   const items=r.items.map((x,k)=>({...x,k,song:S.songs.get(x.songId)}));
   const setItems=a=>upd({items:a.map(x=>({songId:x.songId,n:x.n}))});
@@ -2317,8 +2362,8 @@ function renderRep(id){
   const pdfItems=()=>items.filter(x=>x.song).map(x=>({song:x.song,n:x.n}));
   const delArea=h('span');
   const drawDel=c=>{delArea.textContent='';
-    if(!c)delArea.append(btn('Excluir repertório',{icon:'trash',cls:'sm danger',on:()=>drawDel(true)}));
-    else delArea.append(btn('Confirmar exclusão',{cls:'sm danger',on:async()=>{try{await db.collection('repertoires').doc(id).delete();toast('Repertório excluído');go('repertorios')}catch(e){toast(dbMsg(e))}}}),btn('Cancelar',{cls:'sm',on:()=>drawDel(false)}))};
+    if(!c)delArea.append(btn('Excluir missa',{icon:'trash',cls:'sm danger',on:()=>drawDel(true)}));
+    else delArea.append(btn('Confirmar exclusão',{cls:'sm danger',on:async()=>{try{await db.collection('repertoires').doc(id).delete();toast('Missa excluída');go('repertorios')}catch(e){toast(dbMsg(e))}}}),btn('Cancelar',{cls:'sm',on:()=>drawDel(false)}))};
   drawDel(false);
   $app.append(back,h('h1',{style:'font-size:28px;margin-bottom:10px'},r.name),
     h('div',{class:'repform'},fld('Nome',nm),fld('Data',dt),fld('Celebração',ce,'full')),
@@ -2338,7 +2383,7 @@ function escText(e){
   return [e.title+(e.date?' · '+dmy(e.date):''),...e.members.map(m=>'• '+m.name+(m.role?' ('+m.role+')':'')),e.note||'',rp?'Repertório: '+rp.name:''].filter(Boolean).join('\n');
 }
 function escDialog(e){
-  const date=h('input',{type:'date',id:'e-date',value:e?e.date:todayYmd()}),title=h('input',{type:'text',id:'e-title',value:e?e.title:'',placeholder:'Ex.: Missa das 19h',maxlength:'80'});
+  const date=h('input',{type:'date',id:'e-date',value:e?e.date:todayYmd()}),title=h('input',{type:'text',id:'e-title',value:e?e.title:'',placeholder:'Ex.: Missa de Natal',maxlength:'80'});
   const mem=h('textarea',{id:'e-mem',rows:'6',placeholder:'Uma pessoa por linha, com a função:\nJéssica — teclado\nMaria — voz\nJoão — violão'});mem.value=e?membersToText(e.members):'';
   const note=h('input',{type:'text',id:'e-note',value:e?e.note:'',placeholder:'Observação (ensaio, horário de chegada)',maxlength:'160'});
   const rep=h('select',{id:'e-rep'},h('option',{value:''},'Nenhum'),...[...R.map.values()].sort((a,b)=>(b.date||'').localeCompare(a.date||'')).map(r=>h('option',{value:r.id},r.name+(r.date?' · '+dmy(r.date):''))));
@@ -2436,10 +2481,10 @@ async function restoreExtras(raw){
   return n;
 }
 function backupBanner(){
-  if(!SESSION.isAdmin||!S.songs.size)return null;
+  if(!SESSION.isAdmin||!S.songs.size)return h('span',{hidden:true});
   const last=Number(lsGet('cifras-backup','0')),snooze=Number(lsGet('cifras-bksnooze','0')),now=Date.now();
-  if(last&&now-last<7*864e5)return null;
-  if(snooze&&now-snooze<3*864e5)return null;
+  if(last&&now-last<7*864e5)return h('span',{hidden:true});
+  if(snooze&&now-snooze<3*864e5)return h('span',{hidden:true});
   const d=last?Math.floor((now-last)/864e5):0;
   return h('section',{class:'bkbanner',id:'bkbanner'},
     h('div',null,h('b',null,'Hora de fazer o backup'),
