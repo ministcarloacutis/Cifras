@@ -347,6 +347,33 @@ body.nostage{overflow:hidden}
 .folder .fmain{display:flex;flex-direction:column;gap:3px;min-width:0}
 .folder small{color:var(--muted)}.folder .fsongs{font-size:12.5px;color:var(--muted);overflow-wrap:anywhere}
 .month{font-weight:600;color:var(--muted);margin:14px 2px 6px;font-size:14px}
+
+/* ---- abas, Mais, filtros, botão + ---- */
+.tabs{position:fixed;left:0;right:0;bottom:0;z-index:30;display:flex;justify-content:space-around;gap:2px;padding:6px 8px calc(6px + env(safe-area-inset-bottom,0px));background:var(--glass-2);-webkit-backdrop-filter:blur(22px) saturate(150%);backdrop-filter:blur(22px) saturate(150%);border-top:1px solid var(--line)}
+.tabs a{flex:1;max-width:120px;display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 4px;border-radius:12px;color:var(--muted);text-decoration:none;font-size:11px;font-weight:500}
+.tabs a[aria-current="page"]{color:var(--accent);background:var(--hl-soft,rgba(128,128,128,.12))}
+body.hastabs #app{padding-bottom:calc(92px + env(safe-area-inset-bottom,0px))}
+body.hastabs .bar{bottom:calc(64px + env(safe-area-inset-bottom,0px));padding-bottom:10px}
+body.hastabs .toast{bottom:calc(150px + env(safe-area-inset-bottom,0px))}
+.srow{display:flex;gap:8px;align-items:stretch;margin:0 0 10px}.srow .search{flex:1;min-width:0;margin:0}
+.fbtn{position:relative;gap:6px}.fbtn.on{border-color:var(--accent);color:var(--accent)}
+.fbadge{display:inline-grid;place-items:center;min-width:18px;height:18px;border-radius:9px;background:var(--accent);color:var(--on-accent);font-size:11px;padding:0 5px}
+.fpanel{border:1px solid var(--line);border-radius:14px;background:var(--glass-2);padding:10px 12px;margin:0 0 12px;display:flex;flex-direction:column;gap:2px}
+.fpanel[hidden],.practice[hidden]{display:none}
+.fab{position:fixed;right:max(16px,env(safe-area-inset-right,0px));bottom:calc(84px + env(safe-area-inset-bottom,0px));z-index:25;width:56px;height:56px;border-radius:28px;border:0;background:var(--accent);color:var(--on-accent);font-size:32px;line-height:1;box-shadow:0 6px 20px rgba(0,0,0,.3);cursor:pointer}
+body.hastabs .bar~.fab,body:has(#selbar) .fab{bottom:calc(150px + env(safe-area-inset-bottom,0px))}
+.mhead2{display:flex;gap:12px;align-items:center;margin:0 0 16px}
+.mgroup{margin:0 0 16px;display:flex;flex-direction:column;gap:6px}
+.mtitle{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:0 2px}
+.mrow{display:flex;justify-content:space-between;align-items:center;gap:10px;text-align:left;width:100%;background:var(--glass-2);border:1px solid var(--line);border-radius:14px;padding:13px 14px;color:inherit;font:inherit;cursor:pointer}
+.mrow small{display:block;color:var(--muted);font-size:12.5px;margin-top:2px}.mrow i{font-style:normal;color:var(--muted);font-size:22px}
+.mrow.danger b{color:var(--danger)}
+.sheet{display:flex;flex-direction:column;gap:6px}
+.sheetbtn{display:block;text-align:left;width:100%;background:var(--surface-2);border:1px solid var(--line);border-radius:12px;padding:12px 14px;color:inherit;font:inherit;cursor:pointer}
+.sheetbtn small{display:block;color:var(--muted);font-size:12.5px;margin-top:2px}.sheetbtn.danger b{color:var(--danger)}
+.sheetask{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:6px 2px}
+.viewrow{margin-top:10px}
+.row{position:relative}.row .star{position:absolute;right:8px;bottom:6px}
 </style>
 
 </head>
@@ -734,6 +761,7 @@ function route(){
   if(hs.startsWith('editar-'))return{name:'edit',id:hs.slice(7)};
   if(hs==='nova')return{name:'edit',id:''};
   if(hs==='pessoas')return{name:'people'};
+  if(hs==='mais')return{name:'mais'};
   if(hs==='repertorios')return{name:'reps'};
   if(hs.startsWith('repertorio-'))return{name:'rep',id:hs.slice(11)};
   if(hs==='escala')return{name:'escala'};
@@ -755,11 +783,13 @@ function renderRoute(){
   else if(r.name==='reps')renderReps();
   else if(r.name==='rep')renderRep(r.id);
   else if(r.name==='escala')renderEscala();
+  else if(r.name==='mais')renderMais();
   else if(r.name==='profile')renderProfile();
   else if(r.name==='about')renderAbout();
   else if(r.name==='psalm')renderPsalm();
   else if(r.name==='people')renderPeople();
   else renderEditor(r.id);
+  syncTabs(r);
 }
 function topbar(right){
   const logo=h('span',{class:'logo'});
@@ -838,6 +868,7 @@ function songRow(s){
 }
 function refreshLibrary(){
   if(!S.libMounted)return;
+  if(window.libBadge)window.libBadge();
   const mount=document.getElementById('listMount');mount.textContent='';
   if(!S.loaded){mount.append(loadingBlock());drawBar();return}
   if(!S.songs.size){
@@ -894,20 +925,12 @@ function renderLibrary(){
   const strip=h('section',{class:'today'},
     h('div',null,GREET[currentSkin()]?h('div',{class:'greetrow'},h('span',{class:'tag greet'},GREET[currentSkin()])):null,h('small',null,'Hoje · '+today.toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long'})),
       h('strong',null,h('i',{class:'dot',style:'--dot:'+dotVar(sObj.c)}),sObj.label+' · Ano '+TODAY.year),
-      h('p',null,'Domingos: Ano '+TODAY.year+wk+'. Sugestão pelo calendário, confira o calendário litúrgico da sua diocese.')),
-    h('div',{class:'tright'},btn('Salmo do dia',{cls:'sm primary',on:()=>go('salmo')}),btn('Ver cantos de hoje',{cls:'sm',on:()=>{S.f.season=TODAY.season;S.f.year=TODAY.year;renderRoute()}})));
+      h('p',null,'Domingos: Ano '+TODAY.year+wk)),
+    h('div',{class:'tright'},btn('Ver cantos de hoje',{cls:'sm primary',on:()=>{S.f.season=TODAY.season;S.f.year=TODAY.year;renderRoute()}})));
   const search=h('div',{class:'search'},ico('search'),
-    h('input',{type:'search',id:'q',placeholder:'Buscar por título, autor ou celebração','aria-label':'Buscar',value:S.f.q,
+    h('input',{type:'search',id:'q',placeholder:'Buscar cifra, autor…','aria-label':'Buscar',value:S.f.q,
       oninput:e=>{S.f.q=e.target.value;refreshLibrary()}}));
-  $app.append(
-    topbar(S.canWrite&&!S.noDb?h('div',{class:'tright'},btn('Importar arquivos',{on:openImport}),btn('Nova cifra',{icon:'plus',cls:'primary',on:()=>go('nova')})):null),
-    strip,backupBanner(),viewSeg('lib'),navRow(),search,
-    chipRow('Momento da missa',MOMENTS,'moment',false),
-    chipRow('Tempo litúrgico',SEASONS,'season',true),
-    chipRow('Ano litúrgico',YEARS,'year',false),
-    chipRow('Instrumento',[{id:'violao',label:'Violão'},{id:'teclado',label:'Teclado'}],'instr',false),
-    chipRow('Favoritas',[{id:'1',label:'Só as favoritas'}],'fav',false),
-    h('div',{id:'listMount'}));
+  $app.append(topbar(),strip,libFilters(search),h('div',{id:'listMount'}),fabBtn());
   if(S.noDb)document.getElementById('listMount').append(noDbBlock());
   else refreshLibrary();
 }
@@ -958,44 +981,29 @@ function renderSong(id){
   const simpBtn=h('button',{type:'button',class:'chip','aria-pressed':String(!!prefs.simple),title:'Troca acordes como G7M, Am7 e D/F# por G, Am e D',onclick:()=>{prefs.simple=!prefs.simple;savePrefs();simpBtn.setAttribute('aria-pressed',String(prefs.simple));draw()}},'Simplificar');
   const lyBtn=h('button',{type:'button',class:'chip','aria-pressed':String(!!S.lyrics),onclick:()=>{S.lyrics=!S.lyrics;lyBtn.setAttribute('aria-pressed',String(S.lyrics));draw()}},'Só a letra');
   const setFs=d=>{fs=Math.min(26,Math.max(10,fs+d));sheet.style.setProperty('--fs',fs+'px');try{localStorage.setItem('cifras-fs',fs)}catch(e){}};
+  const practiceBtn=h('button',{type:'button',class:'chip','aria-pressed':'false',onclick:()=>{practice.hidden=!practice.hidden;practiceBtn.setAttribute('aria-pressed',String(!practice.hidden))}},'Prática');
+  practice.hidden=true;
   const tools=h('div',{class:'toolbar'},
     h('div',{class:'tgroup'},h('span',{class:'lbl'},'Tom'),
       h('button',{type:'button',class:'btn sm','aria-label':'Descer meio tom',onclick:()=>shift(-1)},ico('minus')),keyVal,
       h('button',{type:'button',class:'btn sm','aria-label':'Subir meio tom',onclick:()=>shift(1)},ico('plus')),
-      key?sel:null,reset,save),
-    h('div',{class:'tgroup'},simpBtn,lyBtn,cpan.toggle,starBtn(id)),
+      key?sel:null,reset,save));
+  const viewRow=h('div',{class:'toolbar viewrow'},
+    h('div',{class:'tgroup'},simpBtn,lyBtn,cpan.toggle,practiceBtn,starBtn(id)),
     h('div',{class:'tgroup'},h('span',{class:'lbl'},'Letra'),
       h('button',{type:'button',class:'btn sm','aria-label':'Diminuir letra',onclick:()=>setFs(-1)},'A−'),
       h('button',{type:'button',class:'btn sm','aria-label':'Aumentar letra',onclick:()=>setFs(1)},'A+')));
-  const actions=h('div',{class:'toolbar',style:'margin-top:10px'});
-  const delArea=h('span',{class:'tgroup'});
-  const drawDel=confirmMode=>{
-    delArea.textContent='';
-    if(!S.canWrite)return;
-    if(!confirmMode)delArea.append(btn('Excluir',{icon:'trash',cls:'sm danger',on:()=>drawDel(true)}));
-    else delArea.append(btn('Confirmar exclusão',{cls:'sm danger',on:async()=>{
-      try{await db.collection('songs').doc(id).delete();toast('Cifra excluída');go('biblioteca')}catch(e){toast(dbMsg(e))}}}),
-      btn('Cancelar',{cls:'sm',on:()=>drawDel(false)}));
-  };
-  drawDel(false);
-  actions.append(
+  const actions=h('div',{class:'toolbar',style:'margin-top:10px'},
     btn('Baixar PDF',{icon:'download',cls:'primary sm',on:()=>openPdf([{song:s,n:S.n}],{lyrics:!!S.lyrics})}),
     btn('Modo palco',{cls:'sm',on:()=>openStage([{song:s,n:S.n}],0)}),
     s.link?h('a',{class:'btn sm',href:s.link,target:'_blank',rel:'noopener'},'Ouvir'):null,
-    S.canWrite?btn('Versões',{cls:'sm',on:()=>openHistory(s)}):null,
-    btn('Aparência',{cls:'sm',on:openAppearance}),
-    S.canWrite?btn('Editar',{icon:'edit',cls:'sm',on:()=>go('editar-'+id)}):null,
-    btn('Copiar',{icon:'copy',cls:'sm',on:()=>copyText((S.lyrics?lyricsOnlyLines:(x=>x))((prefs.simple?simpLines:(x=>x))(songLines(s.text,S.n,flatsFor(key,S.n,s.text)))).map(l=>l.t==='sec'?'['+l.text+']':l.text).join('\n'))}),
-    S.canWrite?btn('Duplicar',{cls:'sm',on:async()=>{
-      const nid=newId(),now=new Date().toISOString(),{id:_i,...rest}=s;
-      try{await db.collection('songs').doc(nid).set({...rest,title:s.title+' (cópia)',createdAt:now,updatedAt:now});go('editar-'+nid)}catch(e){toast(dbMsg(e))}}}):null,
-    delArea);
+    btn('Mais',{cls:'sm',on:()=>songMore(s,key)}));
   const meta=[key?'Tom original '+key:'',s.capo?'Capotraste na '+s.capo+'ª casa':'',s.occasion,s.updatedByName?'Editada por '+s.updatedByName+' em '+dmy(s.updatedAt):''].filter(Boolean).join(' · ');
   $app.append(
     h('a',{class:'back',href:'#biblioteca'},ico('back'),'Biblioteca'),
     h('div',{class:'songhead'},h('h1',null,s.title),s.artist?h('p',{class:'artist'},s.artist):null,
       h('div',{class:'tags'},tagsFor(s)),meta?h('p',{class:'muted small',style:'margin:8px 0 0'},meta):null),
-    h('div',{class:'sticky'},tools,actions),practice,cpan.box,paper);
+    h('div',{class:'sticky'},tools,actions),viewRow,practice,cpan.box,paper);
   draw();
 }
 async function copyText(t){
@@ -1307,7 +1315,7 @@ function sessionControls(){
   const pend=SESSION.isAdmin?SESSION.people.filter(p=>p.status==='pending').length:0;
   const menu=h('div',{class:'menu',role:'menu',hidden:true});
   const trigger=h('button',{type:'button',class:'avbtn','aria-label':'Minha conta','aria-haspopup':'menu','aria-expanded':'false',
-    onclick:e=>{e.stopPropagation();const open=menu.hidden;document.querySelectorAll('.menu').forEach(m=>{m.hidden=true});menu.style.setProperty('--mt',(trigger.getBoundingClientRect().bottom+8)+'px');menu.hidden=!open;trigger.setAttribute('aria-expanded',String(open))}},
+    onclick:e=>{e.stopPropagation();if(S.started){go('mais');return}const open=menu.hidden;document.querySelectorAll('.menu').forEach(m=>{m.hidden=true});menu.style.setProperty('--mt',(trigger.getBoundingClientRect().bottom+8)+'px');menu.hidden=!open;trigger.setAttribute('aria-expanded',String(open))}},
     avatarEl(40),pend?h('span',{class:'badge notif'},String(pend)):null);
   const item=(label,fn)=>h('button',{type:'button',class:'mi',role:'menuitem',onclick:()=>{menu.hidden=true;fn()}},label);
   menu.append(
@@ -2240,12 +2248,16 @@ const extraRoute=()=>['reps','rep','escala'].includes(route().name);
 const calm=()=>!document.activeElement||!document.activeElement.matches('input,textarea,select');
 function startExtras(){
   stopExtras();
+  if(SESSION.isAdmin)unsubB=db.collection('backups').onSnapshot(s=>{BK.map=new Map(s.docs.map(d=>[d.id,{id:d.id,...d.data()}]));BK.loaded=true;BK.err=false;
+    if(BK.redraw&&document.body.contains(document.querySelector('.bkpanel')))BK.redraw();
+    if(!BK.done){BK.done=true;setTimeout(maybeAutoBackup,6000)}},()=>{BK.err=true;if(BK.redraw&&document.querySelector('.bkpanel'))BK.redraw()});
   unsubR=db.collection('repertoires').onSnapshot(s=>{R.map=new Map(s.docs.map(d=>[d.id,normRep(d.id,d.data())]));R.loaded=true;R.err=false;if(extraRoute()&&calm())renderRoute()},
     ()=>{R.err=true;if(extraRoute())renderRoute()});
   unsubE=db.collection('escalas').onSnapshot(s=>{E.map=new Map(s.docs.map(d=>[d.id,normEsc(d.id,d.data())]));E.loaded=true;E.err=false;if(extraRoute()&&calm())renderRoute()},
     ()=>{E.err=true;if(extraRoute())renderRoute()});
 }
-function stopExtras(){if(unsubR){unsubR();unsubR=null}if(unsubE){unsubE();unsubE=null}R.map=new Map();E.map=new Map();R.loaded=E.loaded=false}
+let unsubB=null;
+function stopExtras(){if(unsubB){unsubB();unsubB=null}BK.map=new Map();BK.done=false;if(unsubR){unsubR();unsubR=null}if(unsubE){unsubE();unsubE=null}R.map=new Map();E.map=new Map();R.loaded=E.loaded=false}
 const stamp=()=>({updatedAt:new Date().toISOString(),updatedBy:SESSION.user?SESSION.user.uid:'',updatedByName:SESSION.user?nameOf():''});
 const rulesHint=()=>h('div',{class:'empty'},h('h2',null,'Falta liberar no Firebase'),h('p',null,'Esta parte precisa das regras novas do Firestore. Abra Firestore Database, aba Regras, cole o texto novo que enviei e toque em Publicar.'));
 const backLink=()=>h('a',{class:'back',href:'#biblioteca'},ico('back'),'Biblioteca');
@@ -2289,7 +2301,7 @@ function newRepDialog(items){
   setTimeout(()=>name.focus(),50);
 }
 function renderReps(){
-  $app.append(topbar(),backLink(),h('h1',{style:'font-size:30px'},'Missas'),viewSeg('missas'),
+  $app.append(topbar(),h('h1',{style:'font-size:30px'},'Missas'),
     h('p',{class:'muted small',style:'margin:10px 0 12px'},'Cada missa é um arquivo com as músicas que você tocou. Ao salvar uma seleção como missa, ela aparece aqui. Depois que o dia passa, ela vai para "Missas que já toquei".'),
     h('div',{class:'tright',style:'margin-bottom:12px'},btn('Novo arquivo de missa',{icon:'plus',cls:'primary',on:()=>newRepDialog([])})));
   if(R.err){$app.append(rulesHint());return}
@@ -2399,7 +2411,7 @@ function escDialog(e){
   },del);
 }
 function renderEscala(){
-  $app.append(topbar(),backLink(),h('h1',{style:'font-size:30px'},'Escala do ministério'),
+  $app.append(topbar(),h('h1',{style:'font-size:30px'},'Escala do ministério'),
     h('p',{class:'muted small',style:'margin:4px 0 14px'},'Quem toca e canta em cada missa. Dá para copiar e mandar no grupo do WhatsApp.'),
     h('div',{class:'tright',style:'margin-bottom:12px'},btn('Nova escala',{icon:'plus',cls:'primary',on:()=>escDialog(null)})));
   if(E.err){$app.append(rulesHint());return}
@@ -2480,124 +2492,176 @@ async function restoreExtras(raw){
   for(const e of raw.escalas||[]){if(!e||!e.id)continue;const{id,...x}=e;await db.collection('escalas').doc(id).set(x);n++}
   return n;
 }
-function backupBanner(){
-  if(!SESSION.isAdmin||!S.songs.size)return h('span',{hidden:true});
-  const last=Number(lsGet('cifras-backup','0')),snooze=Number(lsGet('cifras-bksnooze','0')),now=Date.now();
-  if(last&&now-last<7*864e5)return h('span',{hidden:true});
-  if(snooze&&now-snooze<3*864e5)return h('span',{hidden:true});
-  const d=last?Math.floor((now-last)/864e5):0;
-  return h('section',{class:'bkbanner',id:'bkbanner'},
-    h('div',null,h('b',null,'Hora de fazer o backup'),
-      h('p',null,(last?'Faz '+d+' dias desde o último. ':'Você ainda não baixou nenhum. ')+'O plano gratuito do Firebase não guarda cópias sozinho, então baixe um arquivo e deixe no celular ou no e-mail.')),
-    h('div',{class:'tright'},btn('Baixar backup',{cls:'sm primary',on:makeBackup}),btn('Depois',{cls:'sm',on:()=>{lsSet('cifras-bksnooze',String(Date.now()));document.getElementById('bkbanner').remove()}})));
+function backupBanner(){return h('span',{hidden:true})}
+
+/* ---- Backup na nuvem (dentro do Firestore, só o administrador vê) ---- */
+const BK={map:new Map(),loaded:false,err:false,done:false,busy:false};
+async function cloudBackup(auto){
+  if(BK.busy||!SESSION.isAdmin)return false;
+  if(!S.songs.size&&!R.map.size&&!E.map.size){if(!auto)toast('Ainda não há nada para guardar.');return false}
+  BK.busy=true;
+  try{
+    const data=JSON.stringify({app:'Cifra Acutis',version:2,songs:[...S.songs.values()],repertoires:[...R.map.values()],escalas:[...E.map.values()]});
+    const id='b'+Date.now().toString(36),CH=300000,parts=[];
+    for(let i=0;i<data.length;i+=CH)parts.push(data.slice(i,i+CH));
+    for(let i=0;i<parts.length;i++)await db.collection('backupdata').doc(id+'_'+i).set({bid:id,i,data:parts[i]});
+    await db.collection('backups').doc(id).set({ts:Date.now(),by:nameOf(),songs:S.songs.size,reps:R.map.size,escs:E.map.size,parts:parts.length});
+    const old=[...BK.map.values()].sort((a,b)=>b.ts-a.ts).slice(7);
+    for(const o of old){for(let i=0;i<o.parts;i++)await db.collection('backupdata').doc(o.id+'_'+i).delete().catch(()=>{});await db.collection('backups').doc(o.id).delete().catch(()=>{})}
+    lsSet('cifras-backup',String(Date.now()));
+    toast(auto?'Cópia de segurança guardada na nuvem':'Backup guardado na nuvem');
+    return true;
+  }catch(e){
+    toast(e&&e.code==='permission-denied'?'Para o backup na nuvem, publique as regras novas do Firestore.':'Não consegui guardar o backup agora.');return false;
+  }finally{BK.busy=false}
+}
+function maybeAutoBackup(){
+  if(!SESSION.isAdmin||BK.err||!S.loaded)return;
+  const last=Math.max(0,...[...BK.map.values()].map(b=>b.ts||0));
+  if(!last||Date.now()-last>7*864e5)cloudBackup(true);
+}
+function readBackup(b){
+  return new Promise((res,rej)=>{
+    let un=null,fin=false;
+    un=db.collection('backupdata').onSnapshot(s=>{
+      if(fin)return;fin=true;if(un)un();
+      const parts=s.docs.map(d=>d.data()).filter(d=>d.bid===b.id).sort((x,y)=>x.i-y.i);
+      if(parts.length<b.parts){rej(new Error('partes'));return}
+      try{res(JSON.parse(parts.map(p=>p.data).join('')))}catch(e){rej(e)}
+    },rej);
+  });
+}
+async function restoreAll(raw){
+  let n=0;
+  for(const s of raw.songs||[]){if(!s||!s.id||!s.title||!s.text)continue;const{id,...rest}=s;await db.collection('songs').doc(id).set(rest);n++}
+  return n+await restoreExtras(raw);
+}
+function backupPanel(file){
+  const box=h('div',{class:'bkpanel'});
+  const draw=()=>{
+    box.textContent='';
+    const list=[...BK.map.values()].sort((a,b)=>b.ts-a.ts);
+    box.append(h('h2',{style:'font-size:20px;margin:28px 0 6px'},'Cópia de segurança na nuvem'),
+      h('p',{class:'muted small',style:'margin:0 0 10px'},'O app guarda sozinho uma cópia das cifras, missas e escalas dentro do seu Firebase, sem ocupar o celular. Ele faz isso quando você abre o app e a última cópia tem mais de 7 dias. Ficam as 8 mais recentes.'));
+    if(BK.err)box.append(h('div',{class:'empty'},h('p',null,'Falta liberar no Firebase. Publique as regras novas do Firestore (aba Regras) e abra esta tela de novo.')));
+    else if(!BK.loaded)box.append(h('p',{class:'muted small'},'Carregando…'));
+    else if(!list.length)box.append(h('p',{class:'muted small'},'Nenhuma cópia ainda. Toque em "Fazer backup agora".'));
+    for(const b of list){
+      const ask=h('span');
+      const drawAsk=c=>{ask.textContent='';
+        if(!c)ask.append(btn('Restaurar',{cls:'sm',on:()=>drawAsk(true)}));
+        else ask.append(btn('Confirmar',{cls:'sm primary',on:async()=>{
+          try{const raw=await readBackup(b);const n=await restoreAll(raw);toast(n+' itens restaurados')}catch(e){toast('Não consegui restaurar essa cópia.')}drawAsk(false)}}),btn('Cancelar',{cls:'sm',on:()=>drawAsk(false)}))};
+      drawAsk(false);
+      box.append(h('div',{class:'hrow'},h('div',{class:'hmain'},h('b',null,new Date(b.ts).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'})),
+        h('small',null,(b.songs||0)+' cifras · '+(b.reps||0)+' missas · '+(b.escs||0)+' escalas')),h('div',{class:'racts'},ask)));
+    }
+    box.append(h('p',{class:'muted small',style:'margin:12px 0 6px'},'Restaurar recoloca as cifras, missas e escalas daquela cópia. Ele não apaga o que você fez depois. Só sobrescreve itens com o mesmo código.'),
+      h('div',{class:'tright'},btn('Fazer backup agora',{icon:'download',cls:'primary',on:async()=>{await cloudBackup(false)}}),
+        btn('Baixar cópia para o celular',{on:makeBackup}),btn('Importar arquivo de backup',{on:()=>file.click()}),file),
+      h('p',{class:'muted small',style:'margin:10px 0 0'},'A cópia na nuvem protege contra apagar ou editar sem querer. Ela fica no mesmo Firebase, então, de vez em quando (por exemplo, uma vez por mês), baixe um arquivo também.'));
+  };
+  draw();
+  BK.redraw=draw;
+  return box;
 }
 
-/* ---- Arrumar cifra colada de outros sites ---- */
-const strongChord=t=>{const x=t.replace(/^\(+|\)+$/g,'');return CHORD_RE.test(x)&&!/^[AE]$/.test(x)};
-function pairFromTokens(parts){ /* parts: [{chord:true,s}|{s:'palavra'}] -> [linhaAcordes, linhaLetra] */
-  let ly='',ch='';
-  for(const p of parts){
-    if(p.chord){const col=ly.length+(ly&&!/\s$/.test(ly)?0:0);if(ch.length>col)ch+=' ';while(ch.length<col)ch+=' ';ch+=p.s}
-    else{ly+=p.s}
+/* ======== Navegação estilo app: barra de abas, Mais, filtros recolhidos, menu da cifra ======== */
+const TAB_ICONS={
+  lib:'<path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/>',
+  missas:'<path d="M3 6.5A1.5 1.5 0 0 1 4.5 5h4.6l2 2.5h8.4A1.5 1.5 0 0 1 21 9v9a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18z"/>',
+  escala:'<rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
+  salmo:'<path d="M12 6c-2-1.5-5-2-8-1.5v13c3-.5 6 0 8 1.5 2-1.5 5-2 8-1.5v-13C17 4 14 4.5 12 6zM12 6v13"/>',
+  mais:'<circle cx="5.5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="18.5" cy="12" r="1.6"/>'
+};
+const tabSvg=k=>'<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+TAB_ICONS[k]+'</svg>';
+const TABS=[['lib','Cifras','biblioteca'],['missas','Missas','repertorios'],['escala','Escala','escala'],['salmo','Salmo','salmo'],['mais','Mais','mais']];
+function tabOf(r){return({lib:'lib',reps:'missas',escala:'escala',psalm:'salmo',mais:'mais',profile:'mais',about:'mais',people:'mais'})[r.name]||''}
+function syncTabs(r){
+  let nav=document.getElementById('tabs');
+  const on=!!(SESSION.user&&S.started&&tabOf(r));
+  document.body.classList.toggle('hastabs',on);
+  if(!on){if(nav)nav.remove();return}
+  const cur=tabOf(r);
+  if(!nav){
+    nav=h('nav',{id:'tabs',class:'tabs','aria-label':'Navegação'},TABS.map(([k,l,hh])=>{
+      const b=h('a',{href:'#'+hh,'data-k':k});b.innerHTML=tabSvg(k);b.append(h('span',null,l));return b}));
+    document.body.append(nav);
   }
-  return[ch.replace(/\s+$/,''),ly.replace(/\s+$/,'')];
-}
-function tidyPaste(raw){
-  let L=String(raw).replace(/\r\n?/g,'\n').replace(/[\u200b\u200c\u200d\ufeff]/g,'').replace(/\u00a0/g,' ').replace(/\t/g,'    ').split('\n').map(l=>l.replace(/\s+$/,''));
-  L=L.filter(l=>!JUNK.test(l));
-  /* acordes no meio da letra: [G]Fica [D]perto  ou  G Fica D perto */
-  const mid=[];
-  for(const l of L){
-    if(!l.trim()||SEC_ONLY.test(l)||SEC_WORD.test(l)){mid.push(l);continue}
-    if(/\[[^\]]+\]/.test(l)&&/\[([^\]]+)\]/g.test(l)){
-      const segs=l.split(/(\[[^\]]+\])/).filter(x=>x!=='');
-      const hasCh=segs.some(x=>/^\[[^\]]+\]$/.test(x)&&CHORD_RE.test(x.slice(1,-1).trim()));
-      if(hasCh){
-        const parts=segs.map(x=>/^\[[^\]]+\]$/.test(x)&&CHORD_RE.test(x.slice(1,-1).trim())?{chord:true,s:x.slice(1,-1).trim()}:{s:x});
-        const[c,y]=pairFromTokens(parts);if(c)mid.push(c);if(y)mid.push(y);continue}
-    }
-    const c0=classify(l);
-    if(c0.t==='lyric'){
-      const tk=l.trim().split(/\s+/),st=tk.filter(strongChord);
-      const words=tk.filter(t=>!isChordTok(t));
-      if(st.length&&words.length>=2&&st.length<=words.length){
-        /* reconstrói a letra com um espaço entre palavras */
-        let ly='',ch='';
-        for(const t of tk){
-          if(isChordTok(t)){const col=ly.length+(ly?1:0);if(ch.length>col)ch+=' ';while(ch.length<col)ch+=' ';ch+=t}
-          else ly+=(ly?' ':'')+t;
-        }
-        mid.push(ch.replace(/\s+$/,''));mid.push(ly);continue;
-      }
-    }
-    mid.push(l);
-  }
-  L=mid;
-  /* tira o recuo comum */
-  const ind=Math.min(...L.filter(l=>l.trim()).map(l=>l.match(/^ */)[0].length));
-  if(isFinite(ind)&&ind>0)L=L.map(l=>l.slice(ind));
-  /* texto com linha em branco entre todas as linhas */
-  const nb=L.filter(l=>l.trim()).length;let adj=0;
-  for(let i=1;i<L.length;i++)if(L[i].trim()&&L[i-1].trim())adj++;
-  if(nb>=6&&adj<=nb*0.15){
-    const o=[];let run=0;
-    for(const l of L){if(l.trim()){if(run>=2)o.push('');run=0;o.push(l)}else run++}
-    L=o;
-  }
-  /* acordes separados da letra por uma linha em branco */
-  const ty=L.map(l=>l.trim()?classify(l).t:'blank');
-  let c1=0,c2=0;
-  for(let i=0;i<L.length-1;i++){
-    if(ty[i]!=='chord')continue;
-    if(ty[i+1]==='lyric')c2++;
-    else if(ty[i+1]==='blank'&&ty[i+2]==='lyric')c1++;
-  }
-  if(c1>=3&&c1>c2){
-    const o=[];
-    for(let i=0;i<L.length;i++){
-      o.push(L[i]);
-      if(ty[i]==='chord'&&ty[i+1]==='blank'&&ty[i+2]==='lyric')i++;
-    }
-    L=o;
-  }
-  /* uma linha em branco antes de cada seção, no máximo uma entre blocos */
-  const res=[];
-  for(let i=0;i<L.length;i++){
-    const l=L[i],t=l.trim()?classify(l).t:'blank';
-    if((t==='sec'||t==='sc')&&res.length&&res[res.length-1].trim())res.push('');
-    if(t==='blank'&&(!res.length||!res[res.length-1].trim()))continue;
-    res.push(l);
-  }
-  while(res.length&&!res[res.length-1].trim())res.pop();
-  return res.join('\n');
+  [...nav.children].forEach(a=>{if(a.dataset.k===cur)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
 }
 
-/* ---- Colar o que foi copiado: título, autor, tom e capo saem do texto ---- */
-function guessHeader(text){
-  const L=text.split('\n');let i=0;while(i<L.length&&!L[i].trim())i++;
-  const plain=l=>l!=null&&l.trim()&&l.trim().length<=70&&classify(l).t==='lyric'&&!/[.!?,;]$/.test(l.trim());
-  const typ=j=>j>=L.length?'end':!L[j].trim()?'blank':classify(L[j]).t;
-  let title='',artist='';
-  if(plain(L[i])){
-    const B=typ(i+1);
-    if(B==='blank'||B==='chord'||B==='sec'||B==='sc'){title=L[i].trim();i++}
-    else if(B==='lyric'&&plain(L[i+1])&&L[i+1].trim().length<=40&&['blank','chord','sec','sc'].includes(typ(i+2))&&!/^(tom|capo)/i.test(L[i+1].trim())){title=L[i].trim();artist=L[i+1].trim();i+=2}
-    const m=/^(.{2,60}?)\s+[-–—]\s+(.{2,40})$/.exec(title);if(m&&!artist){title=m[1];artist=m[2]}
-  }
-  return{title,artist,text:L.slice(i).join('\n').replace(/^\s*\n/,'')};
+/* ---- página Mais ---- */
+function renderMais(){
+  const row=(label,sub,fn,danger)=>h('button',{type:'button',class:'mrow'+(danger?' danger':''),onclick:fn},h('span',null,h('b',null,label),sub?h('small',null,sub):null),h('i',{'aria-hidden':'true'},'›'));
+  const pend=SESSION.isAdmin?SESSION.people.filter(p=>p.status==='pending').length:0;
+  $app.append(topbar(),h('h1',{style:'font-size:30px;margin-bottom:12px'},'Mais'),
+    h('div',{class:'mhead2'},avatarEl(56),h('div',{style:'min-width:0'},h('b',{style:'display:block;overflow-wrap:anywhere'},nameOf()),h('span',{class:'muted small',style:'overflow-wrap:anywhere'},SESSION.user.email||''))),
+    h('div',{class:'mgroup'},h('div',{class:'mtitle'},'Minha conta'),
+      row('Meu perfil','Foto, nome e senha',()=>go('perfil')),
+      row('Aparência','Cor dos acordes e negrito',openAppearance)),
+    S.canWrite?h('div',{class:'mgroup'},h('div',{class:'mtitle'},'Cifras'),
+      row('Nova cifra','Escrever ou colar uma cifra',()=>go('nova')),
+      row('Importar arquivos','Cifras em .txt, .docx ou PDF',openImport)):null,
+    SESSION.isAdmin?h('div',{class:'mgroup'},h('div',{class:'mtitle'},'Administração'),
+      row('Pessoas e backup','Aprovar acessos e cópia de segurança'+(pend?' · '+pend+' pendente'+(pend>1?'s':''):''),()=>go('pessoas'))):null,
+    h('div',{class:'mgroup'},h('div',{class:'mtitle'},'App'),
+      installEvt?row('Instalar app','Adicionar à tela inicial',async()=>{installEvt.prompt();await installEvt.userChoice.catch(()=>{});installEvt=null;renderRoute()}):null,
+      row('Sobre o app','Créditos e instruções',()=>go('sobre')),
+      row('Sair',null,()=>signOut(auth),true)));
 }
-function applyClip(raw,F){
-  const t0=String(raw||'').trim();
-  if(!t0){toast('Não tem nada copiado.');return false}
-  if(/^https?:\/\/\S+$/.test(t0)){
-    toast('Você copiou só o link. Abra a página, selecione o texto da cifra, copie e volte aqui.');return false}
-  const r=tidyImport(guessHeader(tidyPaste(t0)).text===''?t0:t0);
-  const g=guessHeader(r.text);
-  if(g.title&&!F.title.value.trim())F.title.value=g.title;
-  if(g.artist&&!F.artist.value.trim())F.artist.value=g.artist;
-  if(r.key&&!F.keyS.value){try{F.keyS.value=r.key}catch(e){}}
-  if(r.capo&&!Number(F.capo.value)){try{F.capo.value=String(r.capo)}catch(e){}}
-  return g.text;
+
+/* ---- Biblioteca: filtros recolhidos e botão + ---- */
+function activeFilters(){return['moment','season','year','instr','fav'].filter(k=>S.f[k]).length}
+function libFilters(search){
+  const badge=h('span',{class:'fbadge',hidden:true});
+  const btnF=h('button',{type:'button',class:'btn fbtn','aria-expanded':String(!!S.fopen),onclick:()=>{S.fopen=!S.fopen;panel.hidden=!S.fopen;btnF.setAttribute('aria-expanded',String(!!S.fopen))}},'Filtros',badge);
+  const panel=h('div',{class:'fpanel',hidden:!S.fopen},
+    chipRow('Momento da missa',MOMENTS,'moment',false),
+    chipRow('Tempo litúrgico',SEASONS,'season',true),
+    chipRow('Ano litúrgico',YEARS,'year',false),
+    chipRow('Instrumento',[{id:'violao',label:'Violão'},{id:'teclado',label:'Teclado'}],'instr',false),
+    chipRow('Favoritas',[{id:'1',label:'Só as favoritas'}],'fav',false),
+    h('div',{class:'tright'},btn('Limpar filtros',{cls:'sm',on:()=>{S.f={q:S.f.q,moment:'',season:'',year:''};renderRoute()}})));
+  window.libBadge=()=>{const n=activeFilters();badge.hidden=!n;badge.textContent=String(n);btnF.classList.toggle('on',!!n)};
+  window.libBadge();
+  return h('div',null,h('div',{class:'srow'},search,btnF),panel);
+}
+function fabBtn(){
+  if(!S.canWrite||S.noDb)return null;
+  return h('button',{type:'button',class:'fab','aria-label':'Adicionar cifra',onclick:()=>actionSheet('Adicionar',[
+    ['Nova cifra','Escrever ou colar uma cifra',()=>go('nova')],
+    ['Importar arquivos','Cifras em .txt, .docx ou PDF',openImport]])},
+    h('span',{'aria-hidden':'true'},'+'));
+}
+function actionSheet(title,items){
+  let close;
+  const kids=items.filter(Boolean).map(([l,sub,fn,danger])=>h('button',{type:'button',class:'sheetbtn'+(danger?' danger':''),onclick:()=>{close();fn()}},h('b',null,l),sub?h('small',null,sub):null));
+  close=miniDialog(title,[h('div',{class:'sheet'},kids)],null,null);
+}
+
+/* ---- Cifra aberta: botão Mais ---- */
+function songMore(s,key){
+  const id=s.id;
+  let close;
+  const askDel=h('div',{class:'sheet'});
+  const drawDel=c=>{askDel.textContent='';
+    if(!S.canWrite)return;
+    if(!c)askDel.append(h('button',{type:'button',class:'sheetbtn danger',onclick:()=>drawDel(true)},h('b',null,'Excluir cifra')));
+    else askDel.append(h('div',{class:'sheetask'},h('span',null,'Excluir "'+s.title+'" para todo o ministério?'),
+      btn('Sim, excluir',{cls:'sm danger',on:async()=>{try{await db.collection('songs').doc(id).delete();close();toast('Cifra excluída');go('biblioteca')}catch(e){toast(dbMsg(e))}}}),
+      btn('Cancelar',{cls:'sm',on:()=>drawDel(false)})))};
+  drawDel(false);
+  const it=(l,sub,fn)=>h('button',{type:'button',class:'sheetbtn',onclick:()=>{close();fn()}},h('b',null,l),sub?h('small',null,sub):null);
+  const copy=()=>copyText((S.lyrics?lyricsOnlyLines:(x=>x))((prefs.simple?simpLines:(x=>x))(songLines(s.text,S.n,flatsFor(key,S.n,s.text)))).map(l=>l.t==='sec'?'['+l.text+']':l.text).join('\n'));
+  close=miniDialog(s.title,[h('div',{class:'sheet'},
+    S.canWrite?it('Editar cifra','Título, letra, acordes e classificação',()=>go('editar-'+id)):null,
+    it('Copiar texto','Copia a cifra como está na tela',copy),
+    S.canWrite?it('Duplicar','Cria uma cópia para editar',async()=>{
+      const nid=newId(),now=new Date().toISOString(),{id:_i,...rest}=s;
+      try{await db.collection('songs').doc(nid).set({...rest,title:s.title+' (cópia)',createdAt:now,updatedAt:now});go('editar-'+nid)}catch(e){toast(dbMsg(e))}}):null,
+    S.canWrite?it('Versões anteriores','Ver e restaurar edições antigas',()=>openHistory(s)):null,
+    it('Aparência','Cor dos acordes e negrito',openAppearance)),askDel],null,null);
 }
 
 /* ---------- Sessão, login e pessoas ---------- */
@@ -2703,11 +2767,7 @@ function renderPeople(){
     h('h1',{style:'font-size:30px'},'Pessoas'),
     h('p',{class:'muted small',style:'margin:4px 0 14px'},'Quem cria uma conta nova aparece aqui como pendente. Aprove só quem você conhece.'),
     list.length?h('div',{class:'list'},list.map(row)):h('div',{class:'empty'},h('p',null,'Ninguém pediu acesso ainda.')),
-    h('h2',{style:'font-size:20px;margin:28px 0 6px'},'Cópia de segurança'),
-    h('p',{class:'muted small',style:'margin:0 0 10px'},'Baixe um arquivo com todas as cifras de vez em quando e guarde no celular ou no e-mail. Dá para importar de volta.'),
-    h('div',{class:'tright'},
-      btn('Baixar backup completo',{icon:'download',on:makeBackup}),
-      btn('Importar backup',{on:()=>file.click()}),file));
+    backupPanel(file));
 }
 
 /* ---------- Início ---------- */
