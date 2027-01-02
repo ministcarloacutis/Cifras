@@ -374,6 +374,8 @@ body.hastabs .bar~.fab,body:has(#selbar) .fab{bottom:calc(150px + env(safe-area-
 .sheetask{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:6px 2px}
 .viewrow{margin-top:10px}
 .row{position:relative}.row .star{position:absolute;right:8px;bottom:6px}
+.cifra .ln.b{font-weight:700}
+.scanbar{height:8px;border-radius:4px;background:var(--surface-2);overflow:hidden;margin:10px 0}.scanbar i{display:block;height:100%;width:0;background:var(--accent);transition:width .2s}
 </style>
 
 </head>
@@ -569,7 +571,27 @@ function inferKey(text){
   }
   return '';
 }
-function songLines(text,n,fl){
+const REFRAIN_RE=/refr[aã]o|coro|\bref\b/i;
+function markBold(lines){
+  const out=[];let cur=false,seen=false;
+  for(const l of lines){
+    if(l.t==='sec'){cur=REFRAIN_RE.test(l.text);seen=false;out.push(l);continue}
+    if(l.t==='blank'){if(seen)cur=false;seen=false;out.push(l);continue}
+    if(l.t==='lyric'){
+      const m=/^(\s*)\*(.+?)\*\s*$/.exec(l.text);seen=true;
+      if(m){
+        const pv=out[out.length-1];
+        if(pv&&pv.t==='chord'&&pv.text[0]===' ')out[out.length-1]={...pv,text:pv.text.slice(1)};
+        out.push({...l,text:m[1]+m[2],b:true});continue;
+      }
+      out.push(cur?{...l,b:true}:l);continue;
+    }
+    out.push(l);
+  }
+  return out;
+}
+function songLines(text,n,fl){return markBold(songLines0(text,n,fl))}
+function songLines0(text,n,fl){
   const out=[];
   for(const l of cleanLines(text)){
     const c=classify(l);
@@ -1072,7 +1094,22 @@ function renderEditor(id){
     let raw='';try{raw=await navigator.clipboard.readText()}catch(x){toast('Seu aparelho não deixou ler o que foi copiado. Segure no campo da cifra e toque em Colar.');ta.focus();return}
     const r=applyClip(raw,{title,artist,keyS,capo});if(r===false)return;
     undoVal=ta.value;ta.value=r;undoB.hidden=false;mark();drawPrev();toast('Cifra colada e arrumada');}},'Colar o que copiei');
-  const tidyRow=h('div',{class:'tools'},pasteB,h('span',{class:'muted small'},'Colou e bagunçou?'),fixB,undoB);
+  const boldB=h('button',{type:'button',class:'chip',title:'Selecione linhas da letra e toque aqui para pôr ou tirar os asteriscos (negrito)',onclick:()=>{
+    const v=ta.value,all=v.split('\n');
+    let pos=0,s0=0,e0=0;
+    all.forEach((l,i)=>{const end=pos+l.length;if(ta.selectionStart>=pos&&ta.selectionStart<=end)s0=i;if(ta.selectionEnd>=pos&&ta.selectionEnd<=end)e0=i;pos=end+1});
+    const isLy=i=>all[i].trim()&&classify(all[i]).t==='lyric';
+    const idx=[];for(let i=s0;i<=e0;i++)if(isLy(i))idx.push(i);
+    if(!idx.length){toast('Selecione as linhas da letra que vão em negrito.');return}
+    const star=/^\s*\*.+\*\s*$/;
+    const off=idx.every(i=>star.test(all[i]));
+    for(const i of idx){
+      const pc=i>0&&all[i-1].trim()&&classify(all[i-1]).t==='chord';
+      if(off){all[i]=all[i].replace(/^(\s*)\*(.+?)\*\s*$/,'$1$2');if(pc&&all[i-1][0]===' ')all[i-1]=all[i-1].slice(1)}
+      else if(!star.test(all[i])){all[i]=all[i].replace(/^(\s*)(.*?)\s*$/,'$1*$2*');if(pc)all[i-1]=' '+all[i-1]}
+    }
+    undoVal=v;ta.value=all.join('\n');undoB.hidden=false;mark();drawPrev();toast(off?'Negrito tirado':'Negrito aplicado');}},'Negrito na seleção');
+  const tidyRow=h('div',{class:'tools'},pasteB,h('span',{class:'muted small'},'Colou e bagunçou?'),fixB,undoB,boldB);
   const chordsBox=h('div',{class:'tools'});
   function drawChords(){
     chordsBox.textContent='';
@@ -1117,16 +1154,16 @@ function renderEditor(id){
 const PDF_SAFE=s=>String(s==null?'':s).replace(/[^\u0000-ÿ‘’“”–—•…]/g,'?');
 function lyricsOnlyLines(lines){
   const hasSec=lines.some(l=>l.t==='sec');
-  const out=[];let sec=null,fresh=true,n=0,bold=false;
+  const out=[];let sec=null,fresh=true,n=0;
   const gap=()=>{if(out.length&&out[out.length-1].t!=='blank')out.push({t:'blank',text:''})};
   for(const l of lines){
     if(l.t==='chord'||l.t==='note')continue;
-    if(l.t==='sec'){sec=l;bold=/refr[aã]o|coro|\bref\b/i.test(l.text);fresh=false;continue}
+    if(l.t==='sec'){sec=l;fresh=false;continue}
     if(l.t==='blank'){if(out.length&&out[out.length-1].t!=='blank')out.push(l);fresh=true;continue}
     if(sec){gap();out.push(sec);sec=null}
     else if(fresh&&!hasSec){gap();out.push({t:'sec',text:'Parte '+(++n)})}
     fresh=false;
-    out.push(bold?{...l,b:true}:l);
+    out.push(l);
   }
   while(out.length&&out[out.length-1].t==='blank')out.pop();
   return out;
@@ -1224,7 +1261,7 @@ function buildPdf(items,o,mock){
           doc.setFont(LFONT,(prefs.boldLyrics||l.b)?'bold':'normal');doc.setFontSize(size);color(NAVY);
           l.rows.forEach((r,i)=>doc.text(r,x,cy+lh*0.74+i*lh));cy+=lh*l.rows.length;
         }else{
-          doc.setFont('courier',(l.t==='chord'?prefs.boldChords:prefs.boldLyrics)?'bold':'normal');doc.setFontSize(size);color(l.t==='chord'?RED:NAVY);
+          doc.setFont('courier',(l.t==='chord'?prefs.boldChords:(prefs.boldLyrics||l.b))?'bold':'normal');doc.setFontSize(size);color(l.t==='chord'?RED:NAVY);
           doc.text(PDF_SAFE(l.text),x,cy+lh*0.74);cy+=lh;
         }
       }
@@ -2566,6 +2603,125 @@ function backupPanel(file){
   return box;
 }
 
+/* ---- Refrão automático: estrofe que se repete vira [Refrão] ---- */
+function labelRefrains(L){
+  if(L.some(l=>REFRAIN_RE.test(l)))return L;
+  const blocks=[];let cur=null;
+  L.forEach((l,i)=>{if(!l.trim()){cur=null;return}if(!cur){cur={s:i,e:i};blocks.push(cur)}cur.e=i});
+  const info=blocks.map(b=>{
+    const ls=L.slice(b.s,b.e+1);
+    const lab=ls.some(x=>{const t=classify(x).t;return t==='sec'||t==='sc'});
+    const ly=ls.filter(x=>classify(x).t==='lyric').map(x=>norm(x).replace(/[^a-z0-9 ]/g,'').replace(/\s+/g,' ').trim()).join(' ');
+    return{b,lab,ly};
+  });
+  const cnt={};info.forEach(o=>{if(!o.lab&&o.ly.length>=12)cnt[o.ly]=(cnt[o.ly]||0)+1});
+  const starts=new Set(info.filter(o=>!o.lab&&cnt[o.ly]>=2).map(o=>o.b.s));
+  if(!starts.size)return L;
+  const out=[];L.forEach((l,i)=>{if(starts.has(i))out.push('[Refrão]');out.push(l)});
+  return out;
+}
+
+/* ---- Arrumar cifra colada de outros sites ---- */
+const strongChord=t=>{const x=t.replace(/^\(+|\)+$/g,'');return CHORD_RE.test(x)&&!/^[AE]$/.test(x)};
+function pairFromTokens(parts){
+  let ly='',ch='';
+  for(const p of parts){
+    if(p.chord){const col=ly.length;if(ch.length>col)ch+=' ';while(ch.length<col)ch+=' ';ch+=p.s}
+    else ly+=p.s;
+  }
+  return[ch.replace(/\s+$/,''),ly.replace(/\s+$/,'')];
+}
+function tidyPaste(raw){
+  let L=String(raw).replace(/\r\n?/g,'\n').replace(/[\u200b\u200c\u200d\ufeff]/g,'').replace(/\u00a0/g,' ').replace(/\t/g,'    ').split('\n').map(l=>l.replace(/\s+$/,''));
+  L=L.filter(l=>!JUNK.test(l));
+  /* acordes no meio da letra: [G]Fica [D]perto  ou  G Fica D perto */
+  const mid=[];
+  for(const l of L){
+    if(!l.trim()||SEC_ONLY.test(l)||SEC_WORD.test(l)){mid.push(l);continue}
+    if(/\[[^\]]+\]/.test(l)){
+      const segs=l.split(/(\[[^\]]+\])/).filter(x=>x!=='');
+      const isCh=x=>/^\[[^\]]+\]$/.test(x)&&CHORD_RE.test(x.slice(1,-1).trim());
+      if(segs.some(isCh)){
+        const[c,y]=pairFromTokens(segs.map(x=>isCh(x)?{chord:true,s:x.slice(1,-1).trim()}:{s:x}));
+        if(c)mid.push(c);if(y)mid.push(y);continue;
+      }
+    }
+    if(classify(l).t==='lyric'){
+      const tk=l.trim().split(/\s+/),st=tk.filter(strongChord),words=tk.filter(t=>!isChordTok(t));
+      if(st.length&&words.length>=2&&st.length<=words.length){
+        let ly='',ch='';
+        for(const t of tk){
+          if(isChordTok(t)){const col=ly.length+(ly?1:0);if(ch.length>col)ch+=' ';while(ch.length<col)ch+=' ';ch+=t}
+          else ly+=(ly?' ':'')+t;
+        }
+        mid.push(ch.replace(/\s+$/,''));mid.push(ly);continue;
+      }
+    }
+    mid.push(l);
+  }
+  L=mid;
+  /* tira o recuo comum */
+  const ind=Math.min(...L.filter(l=>l.trim()).map(l=>l.match(/^ */)[0].length));
+  if(isFinite(ind)&&ind>0)L=L.map(l=>l.slice(ind));
+  /* texto com linha em branco entre todas as linhas */
+  const nb=L.filter(l=>l.trim()).length;let adj=0;
+  for(let i=1;i<L.length;i++)if(L[i].trim()&&L[i-1].trim())adj++;
+  if(nb>=6&&adj<=nb*0.15){
+    const o=[];let run=0;
+    for(const l of L){if(l.trim()){if(run>=2)o.push('');run=0;o.push(l)}else run++}
+    L=o;
+  }
+  /* acordes separados da letra por uma linha em branco */
+  const ty=L.map(l=>l.trim()?classify(l).t:'blank');
+  let c1=0,c2=0;
+  for(let i=0;i<L.length-1;i++){
+    if(ty[i]!=='chord')continue;
+    if(ty[i+1]==='lyric')c2++;
+    else if(ty[i+1]==='blank'&&ty[i+2]==='lyric')c1++;
+  }
+  if(c1>=3&&c1>c2){
+    const o=[];
+    for(let i=0;i<L.length;i++){o.push(L[i]);if(ty[i]==='chord'&&ty[i+1]==='blank'&&ty[i+2]==='lyric')i++}
+    L=o;
+  }
+  /* uma linha em branco antes de cada seção, no máximo uma entre blocos */
+  const res=[];
+  for(let i=0;i<L.length;i++){
+    const l=L[i],t=l.trim()?classify(l).t:'blank';
+    if((t==='sec'||t==='sc')&&res.length&&res[res.length-1].trim())res.push('');
+    if(t==='blank'&&(!res.length||!res[res.length-1].trim()))continue;
+    res.push(l);
+  }
+  while(res.length&&!res[res.length-1].trim())res.pop();
+  return labelRefrains(res).join('\n');
+}
+
+/* ---- Colar o que foi copiado: título, autor, tom e capo saem do texto ---- */
+function guessHeader(text){
+  const L=text.split('\n');let i=0;while(i<L.length&&!L[i].trim())i++;
+  const plain=l=>l!=null&&l.trim()&&l.trim().length<=70&&classify(l).t==='lyric'&&!/[.!?,;]$/.test(l.trim());
+  const typ=j=>j>=L.length?'end':!L[j].trim()?'blank':classify(L[j]).t;
+  let title='',artist='';
+  if(plain(L[i])){
+    const B=typ(i+1);
+    if(B==='blank'||B==='chord'||B==='sec'||B==='sc'){title=L[i].trim();i++}
+    else if(B==='lyric'&&plain(L[i+1])&&L[i+1].trim().length<=40&&['blank','chord','sec','sc'].includes(typ(i+2))&&!/^(tom|capo)/i.test(L[i+1].trim())){title=L[i].trim();artist=L[i+1].trim();i+=2}
+    const m=/^(.{2,60}?)\s+[-–—]\s+(.{2,40})$/.exec(title);if(m&&!artist){title=m[1];artist=m[2]}
+  }
+  return{title,artist,text:L.slice(i).join('\n').replace(/^\s*\n/,'')};
+}
+function applyClip(raw,F){
+  const t0=String(raw||'').trim();
+  if(!t0){toast('Não tem nada copiado.');return false}
+  if(/^https?:\/\/\S+$/.test(t0)){toast('Você copiou só o link. Abra a página, selecione o texto da cifra, copie e volte aqui.');return false}
+  const r=tidyImport(t0),g=guessHeader(r.text);
+  if(g.title&&!F.title.value.trim())F.title.value=g.title;
+  if(g.artist&&!F.artist.value.trim())F.artist.value=g.artist;
+  if(r.key&&!F.keyS.value){try{F.keyS.value=r.key}catch(e){}}
+  if(r.capo&&!Number(F.capo.value)){try{F.capo.value=String(r.capo)}catch(e){}}
+  return g.text;
+}
+
 /* ======== Navegação estilo app: barra de abas, Mais, filtros recolhidos, menu da cifra ======== */
 const TAB_ICONS={
   lib:'<path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/>',
@@ -2602,6 +2758,7 @@ function renderMais(){
       row('Aparência','Cor dos acordes e negrito',openAppearance)),
     S.canWrite?h('div',{class:'mgroup'},h('div',{class:'mtitle'},'Cifras'),
       row('Nova cifra','Escrever ou colar uma cifra',()=>go('nova')),
+      row('Escanear cifra impressa','Foto da folha vira cifra digital',()=>openScanner(true)),
       row('Importar arquivos','Cifras em .txt, .docx ou PDF',openImport)):null,
     SESSION.isAdmin?h('div',{class:'mgroup'},h('div',{class:'mtitle'},'Administração'),
       row('Pessoas e backup','Aprovar acessos e cópia de segurança'+(pend?' · '+pend+' pendente'+(pend>1?'s':''):''),()=>go('pessoas'))):null,
@@ -2631,6 +2788,8 @@ function fabBtn(){
   if(!S.canWrite||S.noDb)return null;
   return h('button',{type:'button',class:'fab','aria-label':'Adicionar cifra',onclick:()=>actionSheet('Adicionar',[
     ['Nova cifra','Escrever ou colar uma cifra',()=>go('nova')],
+    ['Escanear cifra impressa','Tirar foto da folha',()=>openScanner(true)],
+    ['Foto da galeria','Escolher uma foto já tirada',()=>openScanner(false)],
     ['Importar arquivos','Cifras em .txt, .docx ou PDF',openImport]])},
     h('span',{'aria-hidden':'true'},'+'));
 }
@@ -2662,6 +2821,95 @@ function songMore(s,key){
       try{await db.collection('songs').doc(nid).set({...rest,title:s.title+' (cópia)',createdAt:now,updatedAt:now});go('editar-'+nid)}catch(e){toast(dbMsg(e))}}):null,
     S.canWrite?it('Versões anteriores','Ver e restaurar edições antigas',()=>openHistory(s)):null,
     it('Aparência','Cor dos acordes e negrito',openAppearance)),askDel],null,null);
+}
+
+/* ======== Scanner: foto da cifra impressa vira texto (leitura feita no próprio aparelho) ======== */
+const TESS_SRC='https://cdnjs.cloudflare.com/ajax/libs/tesseract.js/5.1.1/tesseract.min.js';
+const SCAN={worker:null,cancel:false};
+function loadTesseract(){
+  if(window.Tesseract)return Promise.resolve(window.Tesseract);
+  return new Promise((ok,bad)=>{
+    const s=document.createElement('script');s.src=TESS_SRC;
+    s.onload=()=>window.Tesseract?ok(window.Tesseract):bad(new Error('tess'));s.onerror=()=>bad(new Error('tess'));
+    document.head.append(s);
+  });
+}
+async function prepImage(file){
+  let bmp;
+  try{bmp=await createImageBitmap(file,{imageOrientation:'from-image'})}
+  catch(e){bmp=await new Promise((ok,bad)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=bad;i.src=URL.createObjectURL(file)})}
+  const k=Math.min(1,2400/Math.max(bmp.width,bmp.height));
+  const c=document.createElement('canvas');c.width=Math.max(1,Math.round(bmp.width*k));c.height=Math.max(1,Math.round(bmp.height*k));
+  const g=c.getContext('2d',{willReadFrequently:true});g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.drawImage(bmp,0,0,c.width,c.height);
+  const im=g.getImageData(0,0,c.width,c.height),d=im.data,hist=new Uint32Array(256);
+  for(let i=0;i<d.length;i+=4){const y=(d[i]*.299+d[i+1]*.587+d[i+2]*.114)|0;d[i]=d[i+1]=d[i+2]=y;hist[y]++}
+  const tot=c.width*c.height;let lo=0,hi=255,acc=0;
+  for(let i=0;i<256;i++){acc+=hist[i];if(acc>tot*.01){lo=i;break}}
+  acc=0;for(let i=255;i>=0;i--){acc+=hist[i];if(acc>tot*.2){hi=i;break}}
+  const span=Math.max(40,hi-lo);
+  for(let i=0;i<d.length;i+=4){let v=(d[i]-lo)*255/span;v=v<0?0:v>255?255:v;d[i]=d[i+1]=d[i+2]=v}
+  g.putImageData(im,0,0);
+  return c;
+}
+function ocrItems(data){
+  let ws=data.words;
+  if(!ws||!ws.length){ws=[];for(const b of data.blocks||[])for(const p of b.paragraphs||[])for(const l of p.lines||[])for(const w of l.words||[])ws.push(w)}
+  return ws.filter(w=>w.text&&w.text.trim()&&w.bbox).map(w=>({str:w.text.trim().replace(/♯/g,'#').replace(/♭/g,'b'),
+    transform:[1,0,0,1,w.bbox.x0,-w.bbox.y1],width:w.bbox.x1-w.bbox.x0,height:w.bbox.y1-w.bbox.y0}));
+}
+async function scanToText(file,onProg){
+  const T=await loadTesseract();
+  const canvas=await prepImage(file);
+  if(SCAN.cancel)throw new Error('cancel');
+  const worker=await T.createWorker('por',1,{logger:m=>{if(onProg&&m&&typeof m.progress==='number')onProg(m.status,m.progress)}});
+  SCAN.worker=worker;
+  try{
+    const res=await worker.recognize(canvas),data=res.data||{};
+    const items=ocrItems(data);
+    return items.length?itemsToLines(items).join('\n'):(data.text||'');
+  }finally{try{await worker.terminate()}catch(e){}SCAN.worker=null}
+}
+function prefillEditor(v){
+  go('nova');
+  let n=0;
+  const t=setInterval(()=>{
+    const ta=document.getElementById('f-text');
+    if(!ta&&++n<60)return;
+    clearInterval(t);if(!ta)return;
+    ta.value=v.text;ta.dispatchEvent(new Event('input',{bubbles:true}));
+    const set=(id,val)=>{const e=document.getElementById(id);if(e&&val){e.value=val;e.dispatchEvent(new Event(e.tagName==='SELECT'?'change':'input',{bubbles:true}))}};
+    set('f-title',v.title);set('f-artist',v.artist);set('f-key',v.key);set('f-capo',v.capo?String(v.capo):'');
+  },50);
+}
+function openScanner(camera){
+  if(!S.canWrite){toast('Você não tem permissão para criar cifras.');return}
+  const input=h('input',{type:'file',accept:'image/*',hidden:true});
+  if(camera)input.setAttribute('capture','environment');
+  input.addEventListener('change',()=>{const f=input.files&&input.files[0];input.remove();if(f)runScan(f)});
+  document.body.append(input);input.click();
+}
+function runScan(file){
+  SCAN.cancel=false;
+  const txt=h('p',{style:'margin:0'},'Preparando a foto…'),bar=h('div',{class:'scanbar'},h('i'));
+  const ov=document.getElementById('overlay');
+  const finish=miniDialog('Lendo a cifra',[txt,bar,h('p',{class:'muted small',style:'margin:0'},'Na primeira vez o app baixa o leitor de texto (alguns MB). Precisa de internet.')],null,null);
+  ov._un=()=>{SCAN.cancel=true;if(SCAN.worker){try{SCAN.worker.terminate()}catch(e){}}};
+  const prog=(st,p)=>{txt.textContent=(st==='recognizing text'?'Lendo o texto… ':'Preparando o leitor… ')+Math.round(p*100)+'%';bar.firstChild.style.width=Math.round(p*100)+'%'};
+  (async()=>{
+    try{
+      const raw=await scanToText(file,prog);
+      if(SCAN.cancel)return;
+      if(!raw.trim()){finish();toast('Não consegui ler texto nessa foto. Tente com mais luz e a folha reta.');return}
+      const r=tidyImport(raw),g=guessHeader(r.text);
+      finish();
+      prefillEditor({title:g.title,artist:g.artist,key:r.key,capo:r.capo,text:g.text});
+      toast('Confira o texto antes de salvar: a leitura pode errar acentos e acordes.');
+    }catch(e){
+      if(SCAN.cancel)return;
+      finish();
+      toast('Não consegui usar o scanner agora. Confira a internet e tente de novo.');
+    }
+  })();
 }
 
 /* ---------- Sessão, login e pessoas ---------- */
